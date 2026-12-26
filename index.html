@@ -295,9 +295,22 @@
   /* rotated: app-left edge is the physical top (under the clock),
      app-right edge is the physical bottom - keep controls clear of
      both so nothing hides under the status bar or home indicator */
-  #app.rotated #axisWidget{left:max(68px,calc(12px + env(safe-area-inset-top,0px)))}
-  #app.rotated #sideBtns{left:max(68px,calc(12px + env(safe-area-inset-top,0px)))}
-  #app.rotated #worldPanel{left:max(146px,calc(90px + env(safe-area-inset-top,0px)))}
+  /* The rotated app can be taller than the reported viewport
+     (--rot-w from the physical screen), so its left edge sits
+     beyond the physical top: compensate half the excess, plus a
+     full status-bar clearance, or world/placement buttons and the
+     axis widget land under the iOS status-bar blur and look
+     transparent. Fully opaque, no blur/filter of our own. */
+  #app.rotated #axisWidget,#app.rotated #sideBtns{
+    left:calc(92px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    opacity:1;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #app.rotated #axisWidget{background:#ffffff;border:2px solid #5b8db4}
+  #app.rotated .sideBtn{background:#ffffff;opacity:1;filter:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;border:2px solid #5b8db4}
+  #app.rotated #worldPanel{
+    left:calc(172px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    background:#ffffff;opacity:1;filter:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #app.rotated #status{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
   #app.rotated #palette,#app.rotated #selMenu{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
   #app.rotated #toolbar{flex-wrap:nowrap;top:6px;right:8px;left:8px}
@@ -325,7 +338,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-14">
+<meta name="live-factory-version" content="2026-12-26-pwa-15">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -421,7 +434,7 @@
       navigator.serviceWorker.getRegistration().then(go,hardReload);
     }
   }
-  var EMBEDDED='2026-12-26-pwa-14',remoteNewer=false;
+  var EMBEDDED='2026-12-26-pwa-15',remoteNewer=false;
   function checkVersion(){
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
       if(j&&j.version&&j.version!==EMBEDDED){remoteNewer=true;showButton();}
@@ -456,7 +469,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 14</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 15</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

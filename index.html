@@ -529,7 +529,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-42">
+<meta name="live-factory-version" content="2026-12-27-pwa-43">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -660,7 +660,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 42</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 43</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6962,21 +6962,77 @@ function showZoomTag(){
   zoomTagTimer=setTimeout(function(){tag.classList.remove('show');},900);
 }
 
-/* joystick */
-var joyVec={x:0,y:0},joyId=null;
+/* joystick (v43: stuck fix. Move/up are tracked on the window, not
+   only on the joystick element, so the knob keeps following even if
+   the finger slides off the circle or iOS drops pointer capture
+   mid-pull; a touch-event fallback covers pointercancel from system
+   gestures, and a second finger can no longer steal/reset the stick.
+   Same size and design.) */
+var joyVec={x:0,y:0},joyId=null,joyTouchId=null;
 var joy=$('joy'),knob=$('joyKnob');
-function joyMove(e){
+function joyMoveXY(clientX,clientY){
   var r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  var d=localDelta(e.clientX-cx,e.clientY-cy),dx=d.x,dy=d.y,max=r.width/2-8;
+  var d=localDelta(clientX-cx,clientY-cy),dx=d.x,dy=d.y,max=r.width/2-8;
   var len=Math.hypot(dx,dy);if(len>max){dx*=max/len;dy*=max/len;}
   knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
   joyVec.x=dx/max;joyVec.y=dy/max;
 }
-joy.addEventListener('pointerdown',function(e){joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);e.preventDefault();});
-joy.addEventListener('pointermove',function(e){if(e.pointerId===joyId)joyMove(e);});
-function joyEnd(e){if(e.pointerId!==joyId)return;joyId=null;joyVec.x=joyVec.y=0;
-  knob.style.transform='translate(-50%,-50%)';saveUiState();}
-joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+function joyReset(){
+  joyId=null;joyTouchId=null;joyVec.x=joyVec.y=0;
+  knob.style.transform='translate(-50%,-50%)';
+}
+joy.addEventListener('pointerdown',function(e){
+  if(joyId!==null||joyTouchId!==null)return;   /* one finger owns the stick */
+  joyId=e.pointerId;
+  try{joy.setPointerCapture(joyId);}catch(err){}
+  joyMoveXY(e.clientX,e.clientY);
+  e.preventDefault();e.stopPropagation();
+});
+window.addEventListener('pointermove',function(e){
+  if(joyId!==null&&e.pointerId===joyId)joyMoveXY(e.clientX,e.clientY);
+},{passive:true});
+function joyEnd(e){
+  if(joyId===null||e.pointerId!==joyId)return;
+  joyId=null;
+  /* pointercancel with the touch stream still alive: hand over to
+     the touch fallback instead of freezing/resetting mid-pull */
+  if(e.type==='pointercancel'&&joyTouchId!==null)return;
+  joyReset();saveUiState();
+}
+window.addEventListener('pointerup',joyEnd);
+window.addEventListener('pointercancel',joyEnd);
+joy.addEventListener('lostpointercapture',function(e){
+  /* capture dropped while the finger is still down: window-level
+     move/up above keep tracking, so do not freeze or reset here */
+});
+/* touch fallback: if the pointer stream is cancelled by the system,
+   the touch stream still delivers move/end for the same finger */
+joy.addEventListener('touchstart',function(e){
+  if(joyTouchId!==null)return;
+  var t=e.changedTouches[0];if(!t)return;
+  joyTouchId=t.identifier;
+  if(joyId===null)joyMoveXY(t.clientX,t.clientY);
+  e.preventDefault();
+},{passive:false});
+window.addEventListener('touchmove',function(e){
+  if(joyTouchId===null||joyId!==null)return;
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===joyTouchId){joyMoveXY(t.clientX,t.clientY);e.preventDefault();}
+  }
+},{passive:false});
+function joyTouchEnd(e){
+  if(joyTouchId===null)return;
+  for(var i=0;i<e.changedTouches.length;i++){
+    if(e.changedTouches[i].identifier===joyTouchId){
+      if(joyId===null){joyReset();saveUiState();}
+      else joyTouchId=null;
+    }
+  }
+}
+window.addEventListener('touchend',joyTouchEnd);
+window.addEventListener('touchcancel',joyTouchEnd);
+window.addEventListener('blur',function(){if(joyId!==null||joyTouchId!==null)joyReset();});
 
 /* keyboard (desktop extra) */
 var keys={};
@@ -7527,6 +7583,58 @@ canvas.addEventListener('webglcontextrestored',function(){
 });
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 resize();
+
+/* ---------- v43: shake to level the camera ----------
+   High threshold + 1.5s cooldown, never while dragging, pinching or
+   holding the joystick, so walking/working cannot trigger it.
+   iOS needs a one-tap motion-sensor permission: requested on the
+   first tap anywhere; without it shake simply stays off, no error. */
+var shakeLast=0,shakePrev=null,shakeOn=false;
+function levelCamera(){
+  if(mode==='walk'){player.pitch=0;}
+  else if(isOrbitMode()){applyOrbitPreset(mode);updateWallVisibility();}
+  else if(mode==='top'){topTarget.set(0,0,0);}
+  showToast('⌖ המצלמה יושרה');
+  saveUiState();
+}
+function onShakeMotion(e){
+  var a=e.acceleration;
+  var mag=null;
+  if(a&&(a.x!==null||a.y!==null||a.z!==null)){
+    mag=Math.hypot(a.x||0,a.y||0,a.z||0);       /* gravity already removed */
+    if(mag<22)return;                            /* high threshold */
+  }else{
+    var g=e.accelerationIncludingGravity;
+    if(!g||g.x===null)return;
+    if(shakePrev){
+      var d=Math.hypot(g.x-shakePrev.x,g.y-shakePrev.y,g.z-shakePrev.z);
+      shakePrev={x:g.x,y:g.y,z:g.z};
+      if(d<30)return;                            /* high threshold */
+    }else{shakePrev={x:g.x,y:g.y,z:g.z};return;}
+  }
+  var now=performance.now();
+  if(now-shakeLast<1500)return;                  /* 1.5s cooldown */
+  if(drag||pinch||gestureLock||joyId!==null||joyTouchId!==null)return;
+  var tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA')return;
+  shakeLast=now;
+  levelCamera();
+}
+function enableShake(){
+  if(shakeOn)return;shakeOn=true;
+  window.addEventListener('devicemotion',onShakeMotion);
+}
+if(typeof DeviceMotionEvent!=='undefined'&&
+   typeof DeviceMotionEvent.requestPermission==='function'){
+  document.addEventListener('pointerdown',function askMotion(){
+    document.removeEventListener('pointerdown',askMotion);
+    DeviceMotionEvent.requestPermission().then(function(res){
+      if(res==='granted')enableShake();
+    }).catch(function(){});
+  });
+}else if(typeof DeviceMotionEvent!=='undefined'){
+  enableShake();
+}
 
 /* ---------- exact-state persistence (no self-reload, ever) ---------- */
 function saveUiState(){

@@ -342,6 +342,30 @@
   #axisWidget .cap{font-size:12px;font-weight:900;color:#0d2f47}
   #app.rotated #toolbar{right:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));left:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
   #app.rotated #axisWidget{width:92px;height:108px}
+
+  /* v18: map physical iPhone safe areas into the rotated app's local axes.
+     Local left/right become physical top/bottom; local top/bottom become
+     physical right/left after the 90-degree rotation. */
+  #app.rotated #toolbar{
+    top:calc(8px + env(safe-area-inset-right,0px));
+    left:calc(env(safe-area-inset-top,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    right:calc(env(safe-area-inset-bottom,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #axisWidget,#app.rotated #sideBtns{
+    left:calc(env(safe-area-inset-top,0px) + 92px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #axisWidget,#app.rotated #worldPanel,#app.rotated #navBar{
+    top:calc(64px + env(safe-area-inset-right,0px));
+  }
+  #app.rotated #worldPanel{
+    left:calc(env(safe-area-inset-top,0px) + 172px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #status{top:calc(64px + env(safe-area-inset-right,0px));}
+  #app.rotated #palette,#app.rotated #selMenu{
+    bottom:calc(8px + env(safe-area-inset-left,0px));
+  }
+  #app.rotated #joy{bottom:calc(12px + env(safe-area-inset-left,0px));}
+  #app.rotated #sideBtns{bottom:calc(12px + env(safe-area-inset-left,0px));}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -480,7 +504,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 16</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 18</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

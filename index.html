@@ -33,7 +33,7 @@
   .navBtns{display:flex;gap:4px}
   .navBtn{min-height:38px;padding:0 10px;border-radius:10px;background:#e3eef7;color:#0b3a5c;
           font-size:13px;font-weight:800;white-space:nowrap}
-  .navBtn:disabled{opacity:.35;cursor:default}
+  .navBtn:disabled{opacity:.65;cursor:default}
   .navBtn:not(:disabled):active{background:#c9dff2}
   /* back steps one action back through the history stack (never to a
      menu): green-tinted and always enabled so it always answers */
@@ -43,14 +43,14 @@
   #toast{position:fixed;z-index:32;left:50%;transform:translateX(-50%);
          top:calc(108px + env(safe-area-inset-top,0px));max-width:min(92cqw,560px);
          padding:8px 16px;border-radius:999px;text-align:center;
-         background:rgba(20,92,46,.94);color:#fff;font-size:14px;font-weight:800;
+         background:#145c2e;color:#fff;font-size:14px;font-weight:800;
          box-shadow:0 6px 20px rgba(10,45,30,.35);
          pointer-events:none;opacity:0;transition:opacity .15s}
   #toast.show{opacity:1}
   /* transient zoom readout while pinching (never blocks touch) */
   #zoomTag{position:fixed;z-index:19;left:50%;transform:translateX(-50%);
            top:calc(66px + env(safe-area-inset-top,0px));padding:5px 14px;border-radius:999px;
-           background:rgba(11,58,92,.88);color:#fff;font-size:13px;font-weight:800;
+           background:#0b3a5c;color:#fff;font-size:13px;font-weight:800;
            pointer-events:none;opacity:0;transition:opacity .15s}
   #zoomTag.show{opacity:1}
   /* ===== status / hint line ===== */
@@ -97,10 +97,10 @@
   /* ===== joystick + side buttons ===== */
   #joy{position:fixed;z-index:18;inset-inline-start:14px;width:118px;height:118px;border-radius:50%;
        bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-       background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.75);touch-action:none;
+       background:#ffffff;border:2px solid #7fa8c4;touch-action:none;
        box-shadow:0 4px 18px rgba(10,45,80,.25)}
   #joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;transform:translate(-50%,-50%);
-           background:rgba(11,111,196,.92);border:2px solid #fff;box-shadow:0 3px 10px rgba(0,40,80,.4);pointer-events:none}
+           background:#0b6fc4;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,40,80,.4);pointer-events:none}
   #joy .arr{position:absolute;color:rgba(11,58,92,.75);font-size:13px;font-weight:900;pointer-events:none}
   #sideBtns{position:fixed;z-index:18;inset-inline-end:10px;display:flex;flex-direction:column;gap:8px;
             bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -280,17 +280,18 @@
              background:#0b6fc4;color:#ffffff;border:2px solid #ffffff;
              font-size:17px;font-weight:900;box-shadow:0 8px 28px rgba(10,45,80,.45)}
   @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
-  #app.rotated{inset:auto;top:50%;left:50%;width:100vh;height:100vw;
-               width:100lvh;height:100lvw;background:#a9bfd2;
+  #app.rotated{inset:auto;top:50%;left:50%;width:100dvh;height:100dvw;
+               width:var(--rot-w,100dvh);height:var(--rot-h,100dvw);
+               background:#a9bfd2;
                transform:translate(-50%,-50%) rotate(90deg)}
   /* rotated: app-left edge is the physical top (under the clock),
      app-right edge is the physical bottom - keep controls clear of
      both so nothing hides under the status bar or home indicator */
-  #app.rotated #axisWidget{left:calc(10px + env(safe-area-inset-top,0px))}
-  #app.rotated #sideBtns{left:calc(12px + env(safe-area-inset-top,0px))}
-  #app.rotated #worldPanel{left:calc(86px + env(safe-area-inset-top,0px))}
-  #app.rotated #status{right:calc(10px + env(safe-area-inset-bottom,0px))}
-  #app.rotated #palette,#app.rotated #selMenu{right:calc(10px + env(safe-area-inset-bottom,0px))}
+  #app.rotated #axisWidget{left:max(68px,calc(12px + env(safe-area-inset-top,0px)))}
+  #app.rotated #sideBtns{left:max(68px,calc(12px + env(safe-area-inset-top,0px)))}
+  #app.rotated #worldPanel{left:max(146px,calc(90px + env(safe-area-inset-top,0px)))}
+  #app.rotated #status{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
+  #app.rotated #palette,#app.rotated #selMenu{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
   #app.rotated #toolbar{flex-wrap:nowrap;top:6px;right:8px;left:8px}
   #app.rotated #toolbar .seg{order:initial;flex:initial}
   #app.rotated #toolbar .seg button{flex:initial;padding:0 8px}
@@ -298,12 +299,12 @@
   #app.rotated #axisWidget{top:56px}
   #app.rotated #worldPanel{top:56px}
   #app.rotated #navBar{top:56px}
-  #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));right:8px;left:auto;bottom:8px}
+  #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));left:auto;bottom:8px}
   #app.rotated #joy{bottom:12px}
   #app.rotated #sideBtns{bottom:12px}
   /* rotated: no big return button - only a small corner pill */
-  #app.rotated #rotateBtn{bottom:calc(12px + env(safe-area-inset-bottom,0px));
-             left:auto;right:12px;transform:none;min-height:38px;
+  #app.rotated #rotateBtn{bottom:12px;left:50%;right:auto;
+             transform:translateX(-50%);min-height:38px;
              padding:6px 14px;font-size:13px;background:#145c2e}
   #app.rotated #updateBtn{bottom:76px}
   @media (prefers-reduced-motion:reduce){
@@ -316,7 +317,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-8">
+<meta name="live-factory-version" content="2026-12-26-pwa-9">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -5331,6 +5332,10 @@ function isRotated(){
 var rotateBtn=document.getElementById('rotateBtn');
 function syncRotate(){
   if(window.innerWidth>=window.innerHeight)manualRotate=false;
+  /* exact swapped viewport size so the rotated app covers the whole
+     physical screen - no gray strip at the edge */
+  appEl.style.setProperty('--rot-w',window.innerHeight+'px');
+  appEl.style.setProperty('--rot-h',window.innerWidth+'px');
   var on=isRotated();
   appEl.classList.toggle('rotated',on);
   if(rotateBtn){

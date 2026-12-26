@@ -284,7 +284,7 @@
   @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   #app.rotated{inset:auto;top:var(--rot-center-y,50%);left:var(--rot-center-x,50%);width:100dvh;height:100dvw;
                width:var(--rot-w,100dvh);height:var(--rot-h,100dvw);
-               background:#cfe0ee;
+               overflow:visible;background:#cfe0ee;
                transform:translate(-50%,-50%) rotate(90deg)}
   /* iOS standalone can report a viewport shorter than the physical
      screen (home-indicator strip). Overscan only the 3D canvas by
@@ -393,7 +393,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-21">
+<meta name="live-factory-version" content="2026-12-26-pwa-22">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -524,7 +524,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 21</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 22</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -317,7 +317,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-10">
+<meta name="live-factory-version" content="2026-12-26-pwa-11">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -373,7 +373,9 @@
       return Promise.all(ks.map(function(k){return caches.delete(k);}));
     }).catch(function(){}));
     if(registration)jobs.push(registration.unregister().catch(function(){}));
-    Promise.all(jobs).then(done,done);
+    var fired=false,once=function(){if(!fired){fired=true;done();}};
+    setTimeout(once,2000);
+    Promise.all(jobs).then(once,once);
   }
   function applyUpdate(){
     if(applying)return;applying=true;
@@ -382,7 +384,8 @@
     try{if(window.saveUiState)window.saveUiState();}catch(e){}
     // If controllerchange never arrives (known iOS Safari quirk, or the
     // waiting worker went redundant after a newer update), force it.
-    setTimeout(hardReload,3500);
+    setTimeout(hardReload,2500);
+    if(remoteNewer&&!(registration&&registration.waiting)&&!waitingWorker){hardReload();return;}
     var go=function(reg){
       var w=(reg&&reg.waiting)||waitingWorker;
       if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});return;}
@@ -402,7 +405,15 @@
       navigator.serviceWorker.getRegistration().then(go,hardReload);
     }
   }
+  var EMBEDDED='2026-12-26-pwa-11',remoteNewer=false;
+  function checkVersion(){
+    fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      if(j&&j.version&&j.version!==EMBEDDED){remoteNewer=true;showButton();}
+    }).catch(function(){});
+  }
   window.addEventListener('load',function(){
+    checkVersion();setInterval(checkVersion,30*1000);
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkVersion();});
     navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
       watch(reg);
       reg.update().catch(function(){});
@@ -429,7 +440,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 10</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 11</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

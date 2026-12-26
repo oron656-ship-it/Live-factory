@@ -1,9 +1,15 @@
-const CACHE='live-factory-2026-12-26-pwa-10';
+const CACHE='live-factory-2026-12-26-pwa-11';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
 self.addEventListener('install',e=>{
   // Download and WAIT: no skipWaiting here. The new version applies
   // only when the user taps "סיימתי, אפשר לעדכן" in the page.
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
+  // Fetch every asset bypassing the HTTP cache (GitHub Pages sends
+  // max-age=600): addAll could precache the OLD index.html, so the
+  // "new" version would still show the old version stamp. Individual
+  // puts: one failed icon must not fail the whole install.
+  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(u=>
+    fetch(u,{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})
+  ))));
 });
 self.addEventListener('message',e=>{
   if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting();

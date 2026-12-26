@@ -441,6 +441,17 @@
     left:calc(env(safe-area-inset-top,0px) + 132px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
   #app.rotated #worldPanel{
     left:calc(env(safe-area-inset-top,0px) + 212px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
+
+  /* v36: v35 move did not show on the iPhone. #sideBtns carries
+     inset-inline-end (left in RTL), which can fight the physical
+     left above; cancel the logical inset and add a guaranteed
+     translate so axis cube + world/placement really move away
+     from the physical top edge, on the menu's left-side line.
+     Same size and design. */
+  #app.rotated #axisWidget,#app.rotated #sideBtns{
+    inset-inline-end:auto!important;right:auto!important;
+    transform:translateX(56px)}
+  #app.rotated #worldPanel{transform:translateX(56px)}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -448,7 +459,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-35">
+<meta name="live-factory-version" content="2026-12-26-pwa-36">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -579,7 +590,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 35</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 36</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

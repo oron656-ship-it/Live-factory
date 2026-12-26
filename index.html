@@ -400,7 +400,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-30">
+<meta name="live-factory-version" content="2026-12-26-pwa-31">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -531,7 +531,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 30</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 31</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5440,8 +5440,20 @@ function syncRotate(){
      physical screen - no gray strip at the edge */
   var vv=window.visualViewport;
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone;
-  var pw=Math.max(window.innerWidth,vv?vv.width:0,standalone&&window.screen?screen.width:0);
-  var ph=Math.max(window.innerHeight,vv?vv.height:0,standalone&&window.screen?screen.height:0);
+  /* v31: iOS can report screen.width/height swapped (landscape order)
+     right after an update reload, even in portrait. Taking max() of
+     viewport and screen then made the rotated app SQUARE (long x long),
+     leaving the gray strip on both axes until exit/re-enter. Always
+     derive the physical portrait size as short x long. */
+  var pw=vv?vv.width:window.innerWidth;
+  var ph=vv?vv.height:window.innerHeight;
+  if(standalone&&window.screen&&screen.width&&screen.height){
+    pw=Math.min(screen.width,screen.height);
+    ph=Math.max(screen.width,screen.height);
+  }else{
+    pw=Math.max(pw,window.innerWidth);ph=Math.max(ph,window.innerHeight);
+    if(ph<pw){var tmp=pw;pw=ph;ph=tmp;}
+  }
   /* Keep the rotated app centred on the visible iOS viewport, not an
      assumed layout-viewport centre. This also handles viewport offsets. */
   /* When standalone uses physical screen dimensions for the rotated
@@ -5454,6 +5466,7 @@ function syncRotate(){
   appEl.style.setProperty('--rot-h',pw+'px');
   appEl.style.setProperty('--rot-center-x',cx+'px');
   appEl.style.setProperty('--rot-center-y',cy+'px');
+  window.__rotCX=cx;window.__rotCY=cy;
   var on=isRotated();
   try{localStorage.setItem('live-factory-rotated',manualRotate?'1':'0');}catch(e){}
   appEl.classList.toggle('rotated',on);
@@ -5470,8 +5483,8 @@ function localPoint(e){
   if(!isRotated())return{x:e.clientX,y:e.clientY};
   var W=appEl.clientWidth,H=appEl.clientHeight;
   var vv=window.visualViewport;
-  var cx=vv?vv.offsetLeft+vv.width/2:window.innerWidth/2;
-  var cy=vv?vv.offsetTop+vv.height/2:window.innerHeight/2;
+  var cx=(typeof window.__rotCX==='number')?window.__rotCX:(vv?vv.offsetLeft+vv.width/2:window.innerWidth/2);
+  var cy=(typeof window.__rotCY==='number')?window.__rotCY:(vv?vv.offsetTop+vv.height/2:window.innerHeight/2);
   return{x:W/2+(e.clientY-cy),
          y:H/2-(e.clientX-cx)};
 }

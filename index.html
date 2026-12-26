@@ -545,7 +545,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-47">
+<meta name="live-factory-version" content="2026-12-27-pwa-48">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -676,7 +676,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 47</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 48</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7392,7 +7392,7 @@ function pickLocal(p){
   var floorPt=null;
   var t=-ray.ray.origin.y/ray.ray.direction.y;
   if(t>0&&isFinite(t))floorPt=ray.ray.origin.clone().add(ray.ray.direction.clone().multiplyScalar(t));
-  return{item:item,floor:floorPt};
+  return{item:item,floor:floorPt,origin:ray.ray.origin.clone(),dir:ray.ray.direction.clone()};
 }
 function pick(e){return pickLocal(localPoint(e));}
 /* Revert an in-progress one-finger gesture completely: item back to
@@ -7418,15 +7418,69 @@ function revertDrag(){
     orbit.az=d.az0;orbit.pol=d.pol0;updateWallVisibility();
   } /* maybePlace: simply dropped, nothing is placed */
 }
+/* v48: anchored pinch zoom in every view. The world point under the
+   midpoint between the fingers is captured when the pinch starts and
+   kept under that midpoint while zooming (and while the midpoint
+   itself moves), instead of zooming toward the screen centre. */
+function pinchNdc(p){
+  var W=appEl.clientWidth,H=appEl.clientHeight;
+  var r=window.__viewRect||{x:0,y:0,w:W,h:H};
+  return{x:((p.x-r.x)/r.w)*2-1,y:-((p.y-r.y)/r.h)*2+1,aspect:r.w/Math.max(1,r.h)};
+}
 function startPinch(){
   var ids=Object.keys(pointers);
   var a=pointers[ids[0]],b=pointers[ids[1]];
   var centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  var hit=pickLocal(centre);
   pinch={ids:[ids[0],ids[1]],
     dist0:Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)),
     height0:topHeight,fov0:walkFov,orbit0:orbit.dist,
-    anchor:(mode==='top')?pickLocal(centre).floor:null};
+    anchor:(hit.floor&&hit.origin.distanceTo(hit.floor)<=60)?hit.floor
+      :hit.origin.clone().add(hit.dir.clone()
+        .multiplyScalar(isOrbitMode()?orbit.dist:8)),
+    anchorDir:hit.dir.clone()};
   gestureLock=true;
+}
+function anchorOrbitPinch(desired){
+  if(!pinch.anchor)return;
+  for(var i=0;i<3;i++){
+    camera.position.copy(orbitCameraPos(_orbitPos));
+    camera.up.set(0,1,0);camera.lookAt(orbit.target);
+    camera.updateMatrixWorld();
+    var v=pinch.anchor.clone().project(camera);
+    if(v.z>1||v.z<-1)break;
+    var fwd=orbit.target.clone().sub(camera.position).normalize();
+    var depth=pinch.anchor.clone().sub(camera.position).dot(fwd);
+    if(!(depth>0.1))break;
+    var halfH=Math.tan(camera.fov*Math.PI/360)*depth;
+    var right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
+    var up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+    orbit.target.addScaledVector(right,(v.x-desired.x)*halfH*camera.aspect)
+                .addScaledVector(up,(v.y-desired.y)*halfH);
+    orbit.target.x=Math.max(-hw,Math.min(hw,orbit.target.x));
+    orbit.target.y=Math.max(0,Math.min(HALL.h,orbit.target.y));
+    orbit.target.z=Math.max(-hd,Math.min(hd,orbit.target.z));
+  }
+  updateWallVisibility();
+}
+function anchorWalkPinch(desired){
+  if(!pinch.anchorDir)return;
+  var tanHalf=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
+  for(var i=0;i<6;i++){
+    var sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
+    var sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
+    var fwd=new THREE.Vector3(-cp*sy,sp,-cp*cy);
+    var right=new THREE.Vector3(cy,0,-sy);
+    var up=new THREE.Vector3(sy*sp,cp,cy*sp);
+    var den=pinch.anchorDir.dot(fwd);
+    if(!(den>0.05))break;
+    var cx=(pinch.anchorDir.dot(right)/den)/(tanHalf*aspect);
+    var cyy=(pinch.anchorDir.dot(up)/den)/tanHalf;
+    player.yaw+=(desired.x-cx)*tanHalf*aspect/
+      (1+Math.pow(cx*tanHalf*aspect,2));
+    player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch-
+      (desired.y-cyy)*tanHalf/(1+Math.pow(cyy*tanHalf,2))));
+  }
 }
 function pinchMove(){
   var a=pointers[pinch.ids[0]],b=pointers[pinch.ids[1]];
@@ -7434,31 +7488,37 @@ function pinchMove(){
   var dist=Math.hypot(a.x-b.x,a.y-b.y);
   var ratio=dist/pinch.dist0;               /* >1 fingers spread = zoom in */
   var centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  var desired=pinchNdc(centre);
   if(mode==='top'){
     var h=Math.max(TOP_MIN,Math.min(TOP_MAX,pinch.height0/ratio));
     if(reduced)h=Math.round(h);             /* stepped, gentle zoom */
     h=Math.max(TOP_MIN,Math.min(TOP_MAX,h));
     topHeight=h;
     if(pinch.anchor){
-      /* keep the floor point under the pinch centre under the fingers:
+      /* keep the floor point under the pinch midpoint under the fingers,
+         using the real view rectangle and the real top-view lens:
          screen-up is world -z, screen-right is world +x in top view */
-      var W=appEl.clientWidth,H=appEl.clientHeight;
-      var halfH=Math.tan(WALK_FOV*Math.PI/360)*h,halfW=halfH*(W/H);
-      var nx=(centre.x/W)*2-1,ny=-(centre.y/H)*2+1;
-      topTarget.x=Math.max(-hw,Math.min(hw,pinch.anchor.x-nx*halfW));
-      topTarget.z=Math.max(-hd,Math.min(hd,pinch.anchor.z+ny*halfH));
+      applyCameraFov();
+      var halfH=Math.tan(camera.fov*Math.PI/360)*h;
+      var halfW=halfH*camera.aspect;
+      topTarget.x=Math.max(-hw,Math.min(hw,pinch.anchor.x-desired.x*halfW));
+      topTarget.z=Math.max(-hd,Math.min(hd,pinch.anchor.z+desired.y*halfH));
     }
   }else if(isOrbitMode()){
     var od=pinch.orbit0/ratio;
     if(reduced)od=Math.round(od);           /* stepped, gentle zoom */
     orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,od));
+    anchorOrbitPinch(desired);
   }else{
-    /* walk view: field-of-view zoom only, the eye never leaves the hall */
+    /* walk view: field-of-view zoom only, the eye never leaves the hall;
+       yaw/pitch turn just enough to keep the anchored direction under
+       the pinch midpoint instead of drifting toward screen centre */
     var tanHalf=Math.tan(pinch.fov0*Math.PI/360)/ratio;
     var fov=2*Math.atan(tanHalf)*180/Math.PI;
     if(reduced)fov=Math.round(fov/4)*4;     /* stepped, gentle zoom */
     walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,fov));
     applyCameraFov();
+    anchorWalkPinch(desired);
   }
   showZoomTag();
 }

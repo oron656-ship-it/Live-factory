@@ -10,7 +10,7 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-  body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:#dfe9f2;color:#0d2233;
+  body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:#a9bfd2;color:#0d2233;
        padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
   #app{position:fixed;inset:0;overflow:hidden;container-type:size;touch-action:none}
   #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -281,8 +281,16 @@
              font-size:17px;font-weight:900;box-shadow:0 8px 28px rgba(10,45,80,.45)}
   @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   #app.rotated{inset:auto;top:50%;left:50%;width:100vh;height:100vw;
-               width:100dvh;height:100dvw;
+               width:100lvh;height:100lvw;background:#a9bfd2;
                transform:translate(-50%,-50%) rotate(90deg)}
+  /* rotated: app-left edge is the physical top (under the clock),
+     app-right edge is the physical bottom - keep controls clear of
+     both so nothing hides under the status bar or home indicator */
+  #app.rotated #axisWidget{left:calc(10px + env(safe-area-inset-top,0px))}
+  #app.rotated #sideBtns{left:calc(12px + env(safe-area-inset-top,0px))}
+  #app.rotated #worldPanel{left:calc(86px + env(safe-area-inset-top,0px))}
+  #app.rotated #status{right:calc(10px + env(safe-area-inset-bottom,0px))}
+  #app.rotated #palette,#app.rotated #selMenu{right:calc(10px + env(safe-area-inset-bottom,0px))}
   #app.rotated #toolbar{flex-wrap:nowrap;top:6px;right:8px;left:8px}
   #app.rotated #toolbar .seg{order:initial;flex:initial}
   #app.rotated #toolbar .seg button{flex:initial;padding:0 8px}
@@ -293,7 +301,10 @@
   #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));right:8px;left:auto;bottom:8px}
   #app.rotated #joy{bottom:12px}
   #app.rotated #sideBtns{bottom:12px}
-  #app.rotated #rotateBtn{bottom:12px;background:#145c2e}
+  /* rotated: no big return button - only a small corner pill */
+  #app.rotated #rotateBtn{bottom:calc(12px + env(safe-area-inset-bottom,0px));
+             left:auto;right:12px;transform:none;min-height:38px;
+             padding:6px 14px;font-size:13px;background:#145c2e}
   #app.rotated #updateBtn{bottom:76px}
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important}
@@ -305,7 +316,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-6">
+<meta name="live-factory-version" content="2026-12-26-pwa-7">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -5285,7 +5296,7 @@ function syncRotate(){
   var on=isRotated();
   appEl.classList.toggle('rotated',on);
   if(rotateBtn){
-    rotateBtn.textContent=on?'⟳ חזרה לאורך':'⟳ סיבוב';
+    rotateBtn.textContent=on?'⟲ לאורך':'⟳ סיבוב';
     rotateBtn.setAttribute('aria-pressed',on?'true':'false');
   }
 }

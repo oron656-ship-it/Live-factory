@@ -529,7 +529,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-44">
+<meta name="live-factory-version" content="2026-12-27-pwa-45">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -660,7 +660,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 44</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 45</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7583,58 +7583,6 @@ canvas.addEventListener('webglcontextrestored',function(){
 });
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
 resize();
-
-/* ---------- v44: shake to level the camera ----------
-   Two motion spikes within 800ms (a real shake), 1.5s cooldown,
-   never while dragging, pinching or holding the joystick.
-   iOS motion permission is requested on tap (click = user gesture)
-   and retried on later taps until granted, instead of once only. */
-var shakeLast=0,shakePrev=null,shakeOn=false,shakeSpikes=[];
-function levelCamera(){
-  if(mode==='walk'){player.pitch=0;}
-  else if(isOrbitMode()){applyOrbitPreset(mode);updateWallVisibility();}
-  else if(mode==='top'){topTarget.set(0,0,0);}
-  showToast('⌖ המצלמה יושרה');
-  saveUiState();
-}
-function onShakeMotion(e){
-  var a=e.acceleration,mag=null;
-  if(a&&(a.x!==null||a.y!==null||a.z!==null)){
-    mag=Math.hypot(a.x||0,a.y||0,a.z||0);
-  }else{
-    var g=e.accelerationIncludingGravity;
-    if(!g||g.x===null)return;
-    if(shakePrev){mag=Math.hypot(g.x-shakePrev.x,g.y-shakePrev.y,g.z-shakePrev.z);}
-    shakePrev={x:g.x,y:g.y,z:g.z};
-    if(mag===null)return;
-  }
-  if(mag<12)return;                              /* reachable shake spike */
-  var now=performance.now();
-  if(now-shakeLast<1500)return;
-  if(drag||pinch||gestureLock||joyId!==null||joyTouchId!==null)return;
-  var tag=document.activeElement&&document.activeElement.tagName;
-  if(tag==='INPUT'||tag==='TEXTAREA')return;
-  shakeSpikes=shakeSpikes.filter(function(t){return now-t<800;});
-  shakeSpikes.push(now);
-  if(shakeSpikes.length<2)return;                /* need a real shake */
-  shakeSpikes=[];shakeLast=now;
-  levelCamera();
-}
-function enableShake(){
-  if(shakeOn)return;shakeOn=true;
-  window.addEventListener('devicemotion',onShakeMotion);
-}
-if(typeof DeviceMotionEvent!=='undefined'&&
-   typeof DeviceMotionEvent.requestPermission==='function'){
-  document.addEventListener('click',function askMotion(){
-    if(shakeOn){document.removeEventListener('click',askMotion);return;}
-    DeviceMotionEvent.requestPermission().then(function(res){
-      if(res==='granted'){enableShake();document.removeEventListener('click',askMotion);}
-    }).catch(function(){});
-  });
-}else if(typeof DeviceMotionEvent!=='undefined'){
-  enableShake();
-}
 
 /* ---------- exact-state persistence (no self-reload, ever) ---------- */
 function saveUiState(){

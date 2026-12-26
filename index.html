@@ -354,8 +354,8 @@
   /* v18: map physical iPhone safe areas into the rotated app's local axes. */
   #app.rotated #toolbar{
     top:calc(4px + env(safe-area-inset-right,0px));
-    left:calc(env(safe-area-inset-top,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
-    right:calc(env(safe-area-inset-bottom,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    left:calc(env(safe-area-inset-top,0px) + 20px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    right:calc(env(safe-area-inset-bottom,0px) + 4px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
   }
   #app.rotated #axisWidget,#app.rotated #sideBtns{
     left:calc(env(safe-area-inset-top,0px) + 92px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
@@ -393,7 +393,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-23">
+<meta name="live-factory-version" content="2026-12-26-pwa-24">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -524,7 +524,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 23</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 24</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

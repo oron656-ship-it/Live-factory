@@ -282,7 +282,7 @@
              background:#0b6fc4;color:#ffffff;border:2px solid #ffffff;
              font-size:17px;font-weight:900;box-shadow:0 8px 28px rgba(10,45,80,.45)}
   @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
-  #app.rotated{inset:auto;top:50%;left:50%;width:100dvh;height:100dvw;
+  #app.rotated{inset:auto;top:var(--rot-center-y,50%);left:var(--rot-center-x,50%);width:100dvh;height:100dvw;
                width:var(--rot-w,100dvh);height:var(--rot-h,100dvw);
                background:#cfe0ee;
                transform:translate(-50%,-50%) rotate(90deg)}
@@ -5390,8 +5390,14 @@ function syncRotate(){
   var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone;
   var pw=Math.max(window.innerWidth,vv?vv.width:0,standalone&&window.screen?screen.width:0);
   var ph=Math.max(window.innerHeight,vv?vv.height:0,standalone&&window.screen?screen.height:0);
+  /* Keep the rotated app centred on the visible iOS viewport, not an
+     assumed layout-viewport centre. This also handles viewport offsets. */
+  var cx=vv?vv.offsetLeft+vv.width/2:window.innerWidth/2;
+  var cy=vv?vv.offsetTop+vv.height/2:window.innerHeight/2;
   appEl.style.setProperty('--rot-w',ph+'px');
   appEl.style.setProperty('--rot-h',pw+'px');
+  appEl.style.setProperty('--rot-center-x',cx+'px');
+  appEl.style.setProperty('--rot-center-y',cy+'px');
   var on=isRotated();
   appEl.classList.toggle('rotated',on);
   if(rotateBtn){
@@ -5406,8 +5412,11 @@ if(rotateBtn)rotateBtn.addEventListener('click',function(){
 function localPoint(e){
   if(!isRotated())return{x:e.clientX,y:e.clientY};
   var W=appEl.clientWidth,H=appEl.clientHeight;
-  return{x:W/2+(e.clientY-window.innerHeight/2),
-         y:H/2-(e.clientX-window.innerWidth/2)};
+  var vv=window.visualViewport;
+  var cx=vv?vv.offsetLeft+vv.width/2:window.innerWidth/2;
+  var cy=vv?vv.offsetTop+vv.height/2:window.innerHeight/2;
+  return{x:W/2+(e.clientY-cy),
+         y:H/2-(e.clientX-cx)};
 }
 function localDelta(dx,dy){ /* screen delta -> app-local delta */
   return isRotated()?{x:dy,y:-dx}:{x:dx,y:dy};

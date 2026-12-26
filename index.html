@@ -545,7 +545,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-48">
+<meta name="live-factory-version" content="2026-12-27-pwa-49">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -676,7 +676,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 48</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 49</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6877,9 +6877,24 @@ var freeOrbit={az:-0.78,pol:0.92,dist:21};  /* remembered free-view angle */
 function validMode(m){return['walk','top','front','side','free'].indexOf(m)>=0?m:'walk';}
 function isOrbitMode(){return mode==='front'||mode==='side'||mode==='free';}
 function viewAspect(){var r=window.__viewRect;if(r&&r.w&&r.h)return r.w/r.h;return appEl.clientWidth/Math.max(1,appEl.clientHeight);}
+/* Portrait walk uses a wider base lens (72deg at the default 62deg),
+   scaled with walkFov so pinch/button zoom really zooms in portrait
+   too. v48 forced camera.fov>=72: zoom-in changed nothing on screen
+   while the pinch anchor still turned the camera, so the floor
+   appeared to escape from under the fingers. */
+function walkEffectiveFov(wf){
+  if(viewAspect()>=0.8)return wf;
+  var k=Math.tan(36*Math.PI/180)/Math.tan(WALK_FOV*Math.PI/360);
+  return Math.min(88,2*Math.atan(Math.tan(wf*Math.PI/360)*k)*180/Math.PI);
+}
+function walkFovFromEffective(ef){
+  if(viewAspect()>=0.8)return ef;
+  var k=Math.tan(36*Math.PI/180)/Math.tan(WALK_FOV*Math.PI/360);
+  return 2*Math.atan(Math.tan(ef*Math.PI/360)/k)*180/Math.PI;
+}
 function applyCameraFov(){
   var a=viewAspect();
-  if(mode==='walk')camera.fov=(a<0.8)?Math.max(walkFov,72):walkFov;
+  if(mode==='walk')camera.fov=walkEffectiveFov(walkFov);
   else if(mode==='top')camera.fov=(a<0.8)?72:WALK_FOV;
   else camera.fov=(a<0.8)?80:50; /* narrow portrait: wider lens, hall stays straight */
   camera.up.set(0,1,0); /* floor always down, no camera roll */
@@ -7418,24 +7433,67 @@ function revertDrag(){
     orbit.az=d.az0;orbit.pol=d.pol0;updateWallVisibility();
   } /* maybePlace: simply dropped, nothing is placed */
 }
-/* v48: anchored pinch zoom in every view. The world point under the
-   midpoint between the fingers is captured when the pinch starts and
-   kept under that midpoint while zooming (and while the midpoint
-   itself moves), instead of zooming toward the screen centre. */
+/* v49: anchored pinch zoom, floor point stays under the fingers.
+   The floor point under the midpoint between the fingers is raycast
+   when the pinch starts and kept under that midpoint while zooming
+   and while the midpoint itself moves, in every view.
+   v48 faults fixed: (a) the anchor was raycast from the camera as of
+   the last rendered frame - after revertDrag() restored yaw/pitch/
+   target, the camera object still held the first finger's drag, so
+   the captured floor point was not the one under the fingers and it
+   escaped as soon as the zoom applied; the camera is now synced to
+   the current state before capture and before every solve.
+   (b) portrait walk zoom was cancelled by the forced 72deg lens
+   (see walkEffectiveFov). (c) top/orbit targets were clamped to the
+   hall, so an off-centre anchor needing a target outside the hall
+   was abandoned mid-zoom; anchor clamps are now wide enough.
+   Coordinates: localPoint() maps client px into app-local px
+   (including the 90deg rotated mode); pinchNdc()/pickLocal() then map
+   through the real rendered view rectangle (__viewRect, the exact
+   physical-screen rect inside the oversized app). NDC is independent
+   of devicePixelRatio - CSS px in, NDC out, DPR cancels. */
 function pinchNdc(p){
   var W=appEl.clientWidth,H=appEl.clientHeight;
   var r=window.__viewRect||{x:0,y:0,w:W,h:H};
   return{x:((p.x-r.x)/r.w)*2-1,y:-((p.y-r.y)/r.h)*2+1,aspect:r.w/Math.max(1,r.h)};
 }
+/* Put the camera object exactly where the current view state says it
+   is, with fresh matrices, so raycast/project use this frame's truth
+   and not the last rendered frame. */
+function syncCameraToState(){
+  camera.aspect=viewAspect();
+  applyCameraFov();
+  if(mode==='walk'){
+    camera.position.copy(player.pos);
+    camera.rotation.order='YXZ';
+    camera.rotation.set(player.pitch,player.yaw,0);
+  }else if(mode==='top'){
+    camera.position.set(topTarget.x,topHeight,topTarget.z+0.01);
+    camera.rotation.order='YXZ';
+    camera.up.set(0,1,0);
+    camera.lookAt(topTarget.x,0,topTarget.z);
+  }else{
+    camera.position.copy(orbitCameraPos(_orbitPos));
+    camera.up.set(0,1,0);
+    camera.lookAt(orbit.target);
+  }
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+}
 function startPinch(){
   var ids=Object.keys(pointers);
   var a=pointers[ids[0]],b=pointers[ids[1]];
   var centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-  var hit=pickLocal(centre);
+  syncCameraToState();               /* raycast from the true camera */
+  var hit=pickLocal(centre);         /* real floor raycast at midpoint */
+  var floorOk=hit.floor&&isFinite(hit.floor.x)&&isFinite(hit.floor.z)&&
+    hit.origin.distanceTo(hit.floor)<=60&&
+    Math.abs(hit.floor.x)<=40&&Math.abs(hit.floor.z)<=40;
   pinch={ids:[ids[0],ids[1]],
-    dist0:Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)),
-    height0:topHeight,fov0:walkFov,orbit0:orbit.dist,
-    anchor:(hit.floor&&hit.origin.distanceTo(hit.floor)<=60)?hit.floor
+    prevDist:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),
+    rawHeight:topHeight,rawOrbit:orbit.dist,
+    rawTan:Math.tan(camera.fov*Math.PI/360),
+    anchor:floorOk?hit.floor
       :hit.origin.clone().add(hit.dir.clone()
         .multiplyScalar(isOrbitMode()?orbit.dist:8)),
     anchorDir:hit.dir.clone()};
@@ -7443,11 +7501,10 @@ function startPinch(){
 }
 function anchorOrbitPinch(desired){
   if(!pinch.anchor)return;
-  for(var i=0;i<3;i++){
-    camera.position.copy(orbitCameraPos(_orbitPos));
-    camera.up.set(0,1,0);camera.lookAt(orbit.target);
-    camera.updateMatrixWorld();
+  for(var i=0;i<8;i++){
+    syncCameraToState();
     var v=pinch.anchor.clone().project(camera);
+    if(Math.abs(v.x-desired.x)<0.0001&&Math.abs(v.y-desired.y)<0.0001)break;
     if(v.z>1||v.z<-1)break;
     var fwd=orbit.target.clone().sub(camera.position).normalize();
     var depth=pinch.anchor.clone().sub(camera.position).dot(fwd);
@@ -7457,16 +7514,21 @@ function anchorOrbitPinch(desired){
     var up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
     orbit.target.addScaledVector(right,(v.x-desired.x)*halfH*camera.aspect)
                 .addScaledVector(up,(v.y-desired.y)*halfH);
-    orbit.target.x=Math.max(-hw,Math.min(hw,orbit.target.x));
-    orbit.target.y=Math.max(0,Math.min(HALL.h,orbit.target.y));
-    orbit.target.z=Math.max(-hd,Math.min(hd,orbit.target.z));
+    /* wide clamps: keeping the anchor under the fingers can need a
+       target outside the hall; only stop runaway values */
+    orbit.target.x=Math.max(-(hw+16),Math.min(hw+16,orbit.target.x));
+    orbit.target.y=Math.max(-3,Math.min(HALL.h+4,orbit.target.y));
+    orbit.target.z=Math.max(-(hd+16),Math.min(hd+16,orbit.target.z));
   }
   updateWallVisibility();
 }
 function anchorWalkPinch(desired){
   if(!pinch.anchorDir)return;
+  /* eye is fixed in walk zoom, so keeping the anchored ray direction
+     under the midpoint keeps the exact floor point on that ray under
+     the fingers */
   var tanHalf=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
-  for(var i=0;i<6;i++){
+  for(var i=0;i<10;i++){
     var sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     var sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
     var fwd=new THREE.Vector3(-cp*sy,sp,-cp*cy);
@@ -7476,49 +7538,58 @@ function anchorWalkPinch(desired){
     if(!(den>0.05))break;
     var cx=(pinch.anchorDir.dot(right)/den)/(tanHalf*aspect);
     var cyy=(pinch.anchorDir.dot(up)/den)/tanHalf;
+    if(Math.abs(cx-desired.x)<0.0001&&Math.abs(cyy-desired.y)<0.0001)break;
     player.yaw+=(desired.x-cx)*tanHalf*aspect/
       (1+Math.pow(cx*tanHalf*aspect,2));
-    player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch-
+    player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch-
       (desired.y-cyy)*tanHalf/(1+Math.pow(cyy*tanHalf,2))));
   }
 }
 function pinchMove(){
   var a=pointers[pinch.ids[0]],b=pointers[pinch.ids[1]];
   if(!a||!b)return;
-  var dist=Math.hypot(a.x-b.x,a.y-b.y);
-  var ratio=dist/pinch.dist0;               /* >1 fingers spread = zoom in */
+  var dist=Math.max(8,Math.hypot(a.x-b.x,a.y-b.y));
+  var ratio=dist/pinch.prevDist;     /* >1 fingers spread = zoom in */
+  pinch.prevDist=dist;               /* incremental: no dist0 distortion,
+                                        reversing responds immediately */
   var centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
   var desired=pinchNdc(centre);
   if(mode==='top'){
-    var h=Math.max(TOP_MIN,Math.min(TOP_MAX,pinch.height0/ratio));
-    if(reduced)h=Math.round(h);             /* stepped, gentle zoom */
-    h=Math.max(TOP_MIN,Math.min(TOP_MAX,h));
-    topHeight=h;
+    pinch.rawHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,pinch.rawHeight/ratio));
+    var h=reduced?Math.round(pinch.rawHeight):pinch.rawHeight;
+    topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,h));
     if(pinch.anchor){
       /* keep the floor point under the pinch midpoint under the fingers,
          using the real view rectangle and the real top-view lens:
-         screen-up is world -z, screen-right is world +x in top view */
-      applyCameraFov();
-      var halfH=Math.tan(camera.fov*Math.PI/360)*h;
+         screen-up is world -z, screen-right is world +x in top view.
+         No hall clamp: an off-centre anchor may need the target
+         outside the hall, and clamping made the floor escape. */
+      syncCameraToState();
+      var halfH=Math.tan(camera.fov*Math.PI/360)*topHeight;
       var halfW=halfH*camera.aspect;
-      topTarget.x=Math.max(-hw,Math.min(hw,pinch.anchor.x-desired.x*halfW));
-      topTarget.z=Math.max(-hd,Math.min(hd,pinch.anchor.z+desired.y*halfH));
+      topTarget.x=Math.max(-40,Math.min(40,pinch.anchor.x-desired.x*halfW));
+      topTarget.z=Math.max(-40,Math.min(40,pinch.anchor.z+desired.y*halfH));
+      syncCameraToState();
     }
   }else if(isOrbitMode()){
-    var od=pinch.orbit0/ratio;
-    if(reduced)od=Math.round(od);           /* stepped, gentle zoom */
+    pinch.rawOrbit=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,pinch.rawOrbit/ratio));
+    var od=reduced?Math.round(pinch.rawOrbit):pinch.rawOrbit;
     orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,od));
     anchorOrbitPinch(desired);
   }else{
     /* walk view: field-of-view zoom only, the eye never leaves the hall;
-       yaw/pitch turn just enough to keep the anchored direction under
+       yaw/pitch turn just enough to keep the anchored floor ray under
        the pinch midpoint instead of drifting toward screen centre */
-    var tanHalf=Math.tan(pinch.fov0*Math.PI/360)/ratio;
-    var fov=2*Math.atan(tanHalf)*180/Math.PI;
-    if(reduced)fov=Math.round(fov/4)*4;     /* stepped, gentle zoom */
-    walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,fov));
-    applyCameraFov();
+    var tanMin=Math.tan(walkEffectiveFov(FOV_MIN)*Math.PI/360);
+    var tanMax=Math.tan(walkEffectiveFov(FOV_MAX)*Math.PI/360);
+    pinch.rawTan=Math.max(tanMin,Math.min(tanMax,pinch.rawTan/ratio));
+    var effFov=2*Math.atan(pinch.rawTan)*180/Math.PI;
+    var wf=walkFovFromEffective(effFov);
+    if(reduced)wf=Math.round(wf/4)*4;  /* stepped, gentle zoom */
+    walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,wf));
+    syncCameraToState();
     anchorWalkPinch(desired);
+    syncCameraToState();
   }
   showZoomTag();
 }
@@ -7560,7 +7631,7 @@ canvas.addEventListener('pointermove',function(e){
   if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;
   if(drag.kind==='look'){
     player.yaw-=dx*0.0042;
-    player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch-dy*0.0042));
+    player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch-dy*0.0042));
   }else if(drag.kind==='pan'){
     var s=topHeight/900;
     topTarget.x=Math.max(-hw,Math.min(hw,topTarget.x+dx*s));

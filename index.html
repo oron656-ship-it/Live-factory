@@ -390,7 +390,8 @@
   /* v28: top toolbar same design/size, only fully opaque and inset from edge */
   #toolbar{background:#ffffff!important;opacity:1!important;filter:none!important;
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important;z-index:40}
-  #app.rotated #toolbar{top:calc(14px + env(safe-area-inset-right,0px))}
+  /* v29: toolbar back at the v26 position (14px pushed it down) */
+  #app.rotated #toolbar{top:calc(4px + env(safe-area-inset-right,0px))}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -398,7 +399,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-28">
+<meta name="live-factory-version" content="2026-12-26-pwa-29">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -529,7 +530,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 28</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 29</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5427,6 +5428,7 @@ var appEl=document.getElementById('app');
    back into app-local coords: localX grows with screenY, localY shrinks
    with screenX. In a true landscape viewport this is the identity. */
 var manualRotate=false; /* one-time, user-tapped: rotates only the app */
+try{manualRotate=localStorage.getItem('live-factory-rotated')==='1';}catch(e){}
 function isRotated(){
   return manualRotate&&window.innerHeight>window.innerWidth;
 }
@@ -5452,6 +5454,7 @@ function syncRotate(){
   appEl.style.setProperty('--rot-center-x',cx+'px');
   appEl.style.setProperty('--rot-center-y',cy+'px');
   var on=isRotated();
+  try{localStorage.setItem('live-factory-rotated',manualRotate?'1':'0');}catch(e){}
   appEl.classList.toggle('rotated',on);
   if(rotateBtn){
     rotateBtn.textContent=on?'⟲ לאורך':'⟳ סיבוב';
@@ -7372,7 +7375,7 @@ function saveUiState(){
   try{
     var start=Math.max(0,hIndex-29);
     var hist=history.slice(start,Math.min(history.length,start+40));
-    var data={v:1,mode:mode,unit:unit,snapOn:snapOn,floorAxesOn:floorAxesOn,
+    var data={v:1,rotated:manualRotate,mode:mode,unit:unit,snapOn:snapOn,floorAxesOn:floorAxesOn,
       orbit:{az:orbit.az,pol:orbit.pol,dist:orbit.dist,
              tx:orbit.target.x,ty:orbit.target.y,tz:orbit.target.z},
       player:{x:player.pos.x,z:player.pos.z,yaw:player.yaw,pitch:player.pitch},
@@ -7416,6 +7419,7 @@ function restoreUiState(){
                        num(data.orbit.ty,1.6,0,HALL.h),
                        num(data.orbit.tz,0,-hd,hd));
     }
+    if(typeof data.rotated==='boolean'){manualRotate=data.rotated;syncRotate();}
     setMode(validMode(data.mode));
     /* front/side presets in setMode would erase a restored orbit angle;
        put the saved orbit back for those views too */
@@ -7479,7 +7483,9 @@ document.addEventListener('visibilitychange',function(){
   else{renderPaused=false;tickErrors=0;last=performance.now();resize();}
   /* return from background: same place, no jump, no reload */});
 window.addEventListener('pagehide',saveUiState);
-window.addEventListener('pageshow',function(){renderPaused=false;tickErrors=0;last=performance.now();resize();});
+window.addEventListener('pageshow',function(){renderPaused=false;tickErrors=0;last=performance.now();resize();
+  setTimeout(resize,60);setTimeout(resize,300);setTimeout(resize,800);});
+window.addEventListener('load',function(){setTimeout(resize,60);setTimeout(resize,300);setTimeout(resize,800);});
 
 var last=performance.now();
 var restored=loadLayout();updateCount();

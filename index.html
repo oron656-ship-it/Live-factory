@@ -420,6 +420,18 @@
   #app.rotated #rotateBtn{bottom:calc(12px + var(--rot-pad))}
   #app.rotated #updateBtn{bottom:calc(76px + var(--rot-pad))}
   #app.rotated #errBox{inset:auto calc(10px + var(--rot-pad)) calc(10px + var(--rot-pad)) calc(10px + var(--rot-pad))}
+
+  /* v34: bottom strip fix. iOS standalone reports a viewport shorter
+     than the physical screen (100dvh stops above the home-indicator
+     area), leaving a light strip at the physical bottom in both
+     portrait and rotated modes. Use the large viewport height and
+     overscan the app/canvas 200px past the bottom edge so the hall
+     paints to the physical bottom. Fixed UI is viewport-anchored,
+     so menu size/design/place are unchanged. */
+  html,body{height:100lvh}
+  #app{inset:0 0 auto 0;height:calc(100lvh + 200px)}
+  #scene{inset:0 0 auto 0;height:calc(100lvh + 200px)}
+  #app.rotated #scene{inset:0;height:100%}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -427,7 +439,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-33">
+<meta name="live-factory-version" content="2026-12-26-pwa-34">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -558,7 +570,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 33</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 34</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5492,6 +5504,13 @@ function syncRotate(){
      after an update reload. UI offsets pad back by --rot-pad. */
   var cx=vv?vv.offsetLeft+vv.width/2:window.innerWidth/2;
   var cy=vv?vv.offsetTop+vv.height/2:window.innerHeight/2;
+  /* v34: in standalone, centre on the physical screen (short x long),
+     not the shorter reported viewport, so no strip remains at the
+     physical bottom edge in rotated mode. */
+  if(standalone&&window.screen&&screen.width&&screen.height){
+    cx=Math.min(screen.width,screen.height)/2;
+    cy=Math.max(screen.width,screen.height)/2;
+  }
   appEl.style.setProperty('--rot-w',(ph+240)+'px');
   appEl.style.setProperty('--rot-h',(pw+240)+'px');
   appEl.style.setProperty('--rot-center-x',cx+'px');

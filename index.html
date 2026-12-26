@@ -340,8 +340,28 @@
   #axisWidget line{stroke-width:3.6}
   #axisWidget text{font-size:15px;font-weight:900;paint-order:stroke;stroke:#ffffff;stroke-width:3px}
   #axisWidget .cap{font-size:12px;font-weight:900;color:#0d2f47}
-  #app.rotated #toolbar{right:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));left:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
-  #app.rotated #axisWidget{width:92px;height:108px}
+  /* v18: map iPhone safe areas into the app's rotated coordinate
+     system. A 90deg clockwise app rotation swaps the physical edges:
+     local top=physical right, local right=physical bottom,
+     local bottom=physical left, local left=physical top. */
+  #app.rotated{
+    --rot-safe-top:env(safe-area-inset-right,0px);
+    --rot-safe-right:env(safe-area-inset-bottom,0px);
+    --rot-safe-bottom:env(safe-area-inset-left,0px);
+    --rot-safe-left:env(safe-area-inset-top,0px);
+  }
+  #app.rotated #toolbar{
+    top:calc(var(--rot-safe-top) + 8px);
+    left:calc(var(--rot-safe-left) + 12px);
+    right:calc(var(--rot-safe-right) + 12px);
+  }
+  /* Keep the axis card clear of the iOS clock/notch area and separate
+     it from the toolbar running along the physical right edge. */
+  #app.rotated #axisWidget{
+    top:calc(var(--rot-safe-top) + 148px);
+    left:calc(var(--rot-safe-left) + 12px);
+    width:92px;height:108px;
+  }
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -349,7 +369,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-16">
+<meta name="live-factory-version" content="2026-12-26-pwa-18">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores

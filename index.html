@@ -320,7 +320,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-12">
+<meta name="live-factory-version" content="2026-12-26-pwa-13">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -416,7 +416,7 @@
       navigator.serviceWorker.getRegistration().then(go,hardReload);
     }
   }
-  var EMBEDDED='2026-12-26-pwa-12',remoteNewer=false;
+  var EMBEDDED='2026-12-26-pwa-13',remoteNewer=false;
   function checkVersion(){
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
       if(j&&j.version&&j.version!==EMBEDDED){remoteNewer=true;showButton();}
@@ -451,7 +451,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 12</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 13</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6600,11 +6600,11 @@ var TOP_MIN=8,TOP_MAX=34,FOV_MIN=28,FOV_MAX=75;
 var ORBIT_MIN=9,ORBIT_MAX=42;
 var orbit={target:new THREE.Vector3(0,1.6,0),dist:22,az:0.75,pol:1.02};
 var VIEW_PRESETS={
-  front:{az:0,pol:1.42,dist:15.5,ty:2.0},
-  side:{az:Math.PI/2,pol:1.42,dist:13.5,ty:2.0},
-  free:{az:0.75,pol:1.02,dist:19,ty:1.6}
+  front:{az:0,pol:1.50,dist:18,ty:2.2},
+  side:{az:Math.PI/2,pol:1.50,dist:16,ty:2.2},
+  free:{az:-0.78,pol:0.92,dist:21,ty:1.4}
 };
-var freeOrbit={az:0.75,pol:1.02,dist:19};  /* remembered free-view angle */
+var freeOrbit={az:-0.78,pol:0.92,dist:21};  /* remembered free-view angle */
 function validMode(m){return['walk','top','front','side','free'].indexOf(m)>=0?m:'walk';}
 function isOrbitMode(){return mode==='front'||mode==='side'||mode==='free';}
 function applyCameraFov(){
@@ -6657,8 +6657,7 @@ function setMode(m){
   else if(mode==='walk'){}
   else{
     if(mode==='front'||mode==='side')applyOrbitPreset(mode);
-    else{orbit.az=freeOrbit.az;orbit.pol=freeOrbit.pol;orbit.dist=freeOrbit.dist;
-         orbit.target.set(0,VIEW_PRESETS.free.ty,0);}
+    else{applyOrbitPreset('free');}
   }
   applyCameraFov();
   updateWallVisibility();
@@ -7458,7 +7457,7 @@ function tick(now){
       camera.lookAt(topTarget.x,0,topTarget.z);
     }else{   /* front / side / free: orbit around the hall centre */
       camera.position.copy(orbitCameraPos(_orbitPos));
-      camera.rotation.order='YXZ';
+      camera.up.set(0,1,0);
       camera.lookAt(orbit.target);
     }
     /* persist camera as it moves (throttled), so a host reload resumes

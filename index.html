@@ -361,6 +361,23 @@
   #app.rotated #status{top:calc(64px + env(safe-area-inset-right,0px));}
   #app.rotated #palette,#app.rotated #selMenu{bottom:calc(8px + env(safe-area-inset-left,0px));}
   #app.rotated #joy,#app.rotated #sideBtns{bottom:calc(12px + env(safe-area-inset-left,0px));}
+
+  /* v19: high-contrast joystick for the bright factory floor/background. */
+  #app.rotated #joy{
+    background:rgba(7,29,48,.96);
+    border:3px solid #42d7ed;
+    box-shadow:0 0 0 3px rgba(7,29,48,.55),0 8px 22px rgba(0,0,0,.48);
+  }
+  #app.rotated #joyKnob{
+    background:#ffd54a;
+    border:3px solid #ffffff;
+    box-shadow:0 0 0 2px #123b57,0 4px 12px rgba(0,0,0,.55);
+  }
+  #app.rotated #joy .arr{
+    color:#ffffff;
+    text-shadow:0 1px 3px #001827,0 0 4px #001827;
+    font-size:14px;
+  }
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">

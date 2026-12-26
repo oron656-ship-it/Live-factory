@@ -342,6 +342,25 @@
   #axisWidget .cap{font-size:12px;font-weight:900;color:#0d2f47}
   #app.rotated #toolbar{right:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));left:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
   #app.rotated #axisWidget{width:92px;height:108px}
+
+  /* v18: map physical iPhone safe areas into the rotated app's local axes. */
+  #app.rotated #toolbar{
+    top:calc(8px + env(safe-area-inset-right,0px));
+    left:calc(env(safe-area-inset-top,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+    right:calc(env(safe-area-inset-bottom,0px) + 12px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #axisWidget,#app.rotated #sideBtns{
+    left:calc(env(safe-area-inset-top,0px) + 92px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #axisWidget,#app.rotated #worldPanel,#app.rotated #navBar{
+    top:calc(64px + env(safe-area-inset-right,0px));
+  }
+  #app.rotated #worldPanel{
+    left:calc(env(safe-area-inset-top,0px) + 172px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
+  }
+  #app.rotated #status{top:calc(64px + env(safe-area-inset-right,0px));}
+  #app.rotated #palette,#app.rotated #selMenu{bottom:calc(8px + env(safe-area-inset-left,0px));}
+  #app.rotated #joy,#app.rotated #sideBtns{bottom:calc(12px + env(safe-area-inset-left,0px));}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -349,7 +368,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-17">
+<meta name="live-factory-version" content="2026-12-26-pwa-18">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores

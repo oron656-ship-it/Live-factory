@@ -331,6 +331,17 @@
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important}
   }
+
+  /* v16: version + brand always visible, axis widget readable */
+  #toolbar .brand{flex:0 0 auto}
+  #toolbar .brand small{display:block!important;font-size:11px;font-weight:900;color:#0b6fc4;white-space:nowrap}
+  #axisWidget{width:92px;height:108px;background:#ffffff;border:2px solid #5b8db4;opacity:1;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #axisWidget svg{width:78px;height:76px}
+  #axisWidget line{stroke-width:3.6}
+  #axisWidget text{font-size:15px;font-weight:900;paint-order:stroke;stroke:#ffffff;stroke-width:3px}
+  #axisWidget .cap{font-size:12px;font-weight:900;color:#0d2f47}
+  #app.rotated #toolbar{right:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));left:calc(40px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
+  #app.rotated #axisWidget{width:92px;height:108px}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -338,7 +349,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-15">
+<meta name="live-factory-version" content="2026-12-26-pwa-16">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -434,7 +445,7 @@
       navigator.serviceWorker.getRegistration().then(go,hardReload);
     }
   }
-  var EMBEDDED='2026-12-26-pwa-15',remoteNewer=false;
+  var EMBEDDED='2026-12-26-pwa-16',remoteNewer=false;
   function checkVersion(){
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
       if(j&&j.version&&j.version!==EMBEDDED){remoteNewer=true;showButton();}
@@ -469,7 +480,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 15</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 16</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

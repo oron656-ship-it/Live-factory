@@ -273,6 +273,28 @@
     body.orbitview #toast{top:calc(312px + env(safe-area-inset-top,0px))}
     #palette,#selMenu{width:auto;right:8px;left:8px}
   }
+  /* ===== manual rotate: app only, for portrait + rotation lock ===== */
+  #rotateBtn{position:fixed;z-index:41;left:50%;transform:translateX(-50%);
+             bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+             min-height:50px;padding:10px 24px;border-radius:999px;display:none;
+             background:#0b6fc4;color:#ffffff;border:2px solid #ffffff;
+             font-size:17px;font-weight:900;box-shadow:0 8px 28px rgba(10,45,80,.45)}
+  @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
+  #app.rotated{inset:auto;top:50%;left:50%;width:100vh;height:100vw;
+               width:100dvh;height:100dvw;
+               transform:translate(-50%,-50%) rotate(90deg)}
+  #app.rotated #toolbar{flex-wrap:nowrap;top:6px;right:8px;left:8px}
+  #app.rotated #toolbar .seg{order:initial;flex:initial}
+  #app.rotated #toolbar .seg button{flex:initial;padding:0 8px}
+  #app.rotated #status{top:56px;max-width:min(46cqw,540px)}
+  #app.rotated #axisWidget{top:56px}
+  #app.rotated #worldPanel{top:56px}
+  #app.rotated #navBar{top:56px}
+  #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));right:8px;left:auto;bottom:8px}
+  #app.rotated #joy{bottom:12px}
+  #app.rotated #sideBtns{bottom:12px}
+  #app.rotated #rotateBtn{bottom:12px;background:#145c2e}
+  #app.rotated #updateBtn{bottom:76px}
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important}
   }
@@ -283,7 +305,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-5">
+<meta name="live-factory-version" content="2026-12-26-pwa-6">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -487,6 +509,7 @@
 </section>
 
 <div id="errBox" role="alert"></div>
+<button id="rotateBtn" type="button" aria-pressed="false">⟳ סיבוב</button>
 <button id="updateBtn" type="button">סיימתי, אפשר לעדכן</button>
 </div>
 
@@ -5252,9 +5275,24 @@ var appEl=document.getElementById('app');
    around the viewport centre, so pointer client coords must be rotated
    back into app-local coords: localX grows with screenY, localY shrinks
    with screenX. In a true landscape viewport this is the identity. */
+var manualRotate=false; /* one-time, user-tapped: rotates only the app */
 function isRotated(){
-  return false; /* app is upright in portrait and landscape alike */
+  return manualRotate&&window.innerHeight>window.innerWidth;
 }
+var rotateBtn=document.getElementById('rotateBtn');
+function syncRotate(){
+  if(window.innerWidth>=window.innerHeight)manualRotate=false;
+  var on=isRotated();
+  appEl.classList.toggle('rotated',on);
+  if(rotateBtn){
+    rotateBtn.textContent=on?'⟳ חזרה לאורך':'⟳ סיבוב';
+    rotateBtn.setAttribute('aria-pressed',on?'true':'false');
+  }
+}
+if(rotateBtn)rotateBtn.addEventListener('click',function(){
+  manualRotate=!manualRotate;syncRotate();resize();
+  try{if(window.saveUiState)window.saveUiState();}catch(e){}
+});
 function localPoint(e){
   if(!isRotated())return{x:e.clientX,y:e.clientY};
   var W=appEl.clientWidth,H=appEl.clientHeight;
@@ -7116,6 +7154,7 @@ canvas.addEventListener('gesturestart',function(e){e.preventDefault();});
 
 /* ---------- movement + render loop ---------- */
 function resize(){
+  syncRotate();
   /* rotation/resize only resizes the renderer; camera position, view
      mode, zoom, selection and layout are left exactly as they are */
   var w=appEl.clientWidth,h=appEl.clientHeight;

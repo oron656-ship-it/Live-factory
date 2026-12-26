@@ -7288,7 +7288,7 @@ function resize(){
 window.addEventListener('resize',resize);
 window.addEventListener('orientationchange',function(){
   setTimeout(resize,60);setTimeout(resize,300);});
-if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);
+if(window.visualViewport){window.visualViewport.addEventListener('resize',resize);window.visualViewport.addEventListener('scroll',resize);}
 canvas.addEventListener('webglcontextlost',function(e){
   e.preventDefault();   /* lets the browser restore the context */
   if(glLost)return;     /* one pause, one message - no error loop */

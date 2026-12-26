@@ -518,7 +518,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-40">
+<meta name="live-factory-version" content="2026-12-26-pwa-41">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -649,7 +649,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 40</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 41</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5590,6 +5590,7 @@ function syncRotate(){
     cx=Math.min(screen.width,screen.height)/2;
     cy=Math.max(screen.width,screen.height)/2;
   }
+  window.__physPw=pw;window.__physPh=ph;
   appEl.style.setProperty('--rot-w',(ph+240)+'px');
   appEl.style.setProperty('--rot-h',(pw+240)+'px');
   appEl.style.setProperty('--rot-center-x',cx+'px');
@@ -6847,7 +6848,7 @@ var VIEW_PRESETS={
 var freeOrbit={az:-0.78,pol:0.92,dist:21};  /* remembered free-view angle */
 function validMode(m){return['walk','top','front','side','free'].indexOf(m)>=0?m:'walk';}
 function isOrbitMode(){return mode==='front'||mode==='side'||mode==='free';}
-function viewAspect(){var b=0;return (appEl.clientWidth+b)/Math.max(1,appEl.clientHeight+b);}
+function viewAspect(){var r=window.__viewRect;if(r&&r.w&&r.h)return r.w/r.h;return appEl.clientWidth/Math.max(1,appEl.clientHeight);}
 function applyCameraFov(){
   var a=viewAspect();
   if(mode==='walk')camera.fov=(a<0.8)?Math.max(walkFov,72):walkFov;
@@ -7281,8 +7282,9 @@ var pointers={};        /* pointerId -> {x,y} app-local, canvas touches only */
 var pinch=null;         /* active two-finger gesture */
 var gestureLock=false;  /* true from pinch start until all fingers lift */
 function pickLocal(p){
-  var W=appEl.clientWidth,H=appEl.clientHeight,b=0;
-  ndc.set(((p.x+b)/(W+2*b))*2-1,-((p.y+b)/(H+2*b))*2+1);
+  var W=appEl.clientWidth,H=appEl.clientHeight;
+  var r=window.__viewRect||{x:0,y:0,w:W,h:H};
+  ndc.set(((p.x-r.x)/r.w)*2-1,-((p.y-r.y)/r.h)*2+1);
   ray.setFromCamera(ndc,camera);
   var hits=ray.intersectObjects(itemsGroup.children,true);
   var item=null;
@@ -7476,12 +7478,26 @@ function resize(){
      mode, zoom, selection and layout are left exactly as they are */
   var w=appEl.clientWidth,h=appEl.clientHeight;
   if(!w||!h)return;
-  var b=0; /* v32: app itself oversized, canvas fills it */
+  /* v41: the oversized app/canvas (v32/v34) changed the camera
+     framing, so the hall floor ended before the physical edge and
+     the light scene background showed as a gray strip. Keep the
+     oversized canvas for coverage, but render into the exact
+     physical-screen rectangle inside it (centred when rotated,
+     top-aligned in portrait): framing returns to the exact-size
+     layout that filled the screen, menu size/design untouched. */
+  var pw=window.__physPw||w,ph=window.__physPh||h;
+  var vw,vh,vx,vy;
+  if(isRotated()){vw=Math.min(ph,w);vh=Math.min(pw,h);vx=(w-vw)/2;vy=(h-vh)/2;}
+  else{vw=w;vh=Math.min(ph,h);vx=0;vy=0;}
+  window.__viewRect={x:vx,y:vy,w:vw,h:vh};
   if(!glLost){          /* no renderer calls while the context is gone */
-    renderer.setPixelRatio(cappedPixelRatio(w+b,h+b));
-    renderer.setSize(w+b,h+b,false);
+    renderer.setPixelRatio(cappedPixelRatio(vw,vh));
+    renderer.setSize(w,h,false);
+    renderer.setViewport(vx,h-(vy+vh),vw,vh);
+    renderer.setScissor(vx,h-(vy+vh),vw,vh);
+    renderer.setScissorTest(true);
   }
-  camera.aspect=(w+b)/(h+b);applyCameraFov();
+  camera.aspect=vw/Math.max(1,vh);applyCameraFov();
 }
 window.addEventListener('resize',resize);
 window.addEventListener('orientationchange',function(){

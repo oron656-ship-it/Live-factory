@@ -316,7 +316,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-7">
+<meta name="live-factory-version" content="2026-12-26-pwa-8">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -344,12 +344,13 @@
    only his tap applies the update (saving state first). */
 (function(){
   if(!('serviceWorker' in navigator))return;
-  var waitingWorker=null,applying=false;
+  var waitingWorker=null,applying=false,registration=null;
   function showButton(){
     var b=document.getElementById('updateBtn');
     if(b&&navigator.serviceWorker.controller)b.classList.add('show');
   }
   function watch(reg){
+    registration=reg;
     if(reg.waiting){waitingWorker=reg.waiting;showButton();}
     reg.addEventListener('updatefound',function(){
       var nw=reg.installing;if(!nw)return;
@@ -357,11 +358,51 @@
         if(nw.state==='installed'&&navigator.serviceWorker.controller){
           waitingWorker=nw;showButton();
         }
+        if(nw.state==='activated'&&applying)window.location.reload();
       });
     });
   }
+  function hardReload(){
+    // Last resort only, after his tap: drop the service worker and its
+    // caches (layout/saves live in localStorage and are untouched),
+    // then load the newest version straight from the network.
+    var done=function(){window.location.replace(window.location.pathname+'?update='+Date.now());};
+    var jobs=[];
+    if('caches' in window)jobs.push(caches.keys().then(function(ks){
+      return Promise.all(ks.map(function(k){return caches.delete(k);}));
+    }).catch(function(){}));
+    if(registration)jobs.push(registration.unregister().catch(function(){}));
+    Promise.all(jobs).then(done,done);
+  }
+  function applyUpdate(){
+    if(applying)return;applying=true;
+    var b=document.getElementById('updateBtn');
+    if(b){b.disabled=true;b.textContent='מעדכן…';}
+    try{if(window.saveUiState)window.saveUiState();}catch(e){}
+    // If controllerchange never arrives (known iOS Safari quirk, or the
+    // waiting worker went redundant after a newer update), force it.
+    setTimeout(hardReload,3500);
+    var go=function(reg){
+      var w=(reg&&reg.waiting)||waitingWorker;
+      if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});return;}
+      if(reg&&reg.installing){
+        var nw=reg.installing;
+        nw.addEventListener('statechange',function(){
+          if(nw.state==='installed')nw.postMessage({type:'SKIP_WAITING'});
+        });
+        return;
+      }
+      hardReload();
+    };
+    if(registration){
+      // Re-check fresh: the stored waitingWorker may be stale/redundant.
+      registration.update().then(function(){go(registration);},function(){go(registration);});
+    }else{
+      navigator.serviceWorker.getRegistration().then(go,hardReload);
+    }
+  }
   window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js').then(function(reg){
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
       watch(reg);
       reg.update().catch(function(){});
       setInterval(function(){reg.update().catch(function(){});},5*60*1000);
@@ -369,14 +410,11 @@
         if(document.visibilityState==='visible')reg.update().catch(function(){});
       });
       var b=document.getElementById('updateBtn');
-      if(b)b.addEventListener('click',function(){
-        if(applying)return;applying=true;
-        b.disabled=true;b.textContent='מעדכן…';
-        try{if(window.saveUiState)window.saveUiState();}catch(e){}
-        if(waitingWorker)waitingWorker.postMessage({type:'SKIP_WAITING'});
-        else window.location.reload();
-      });
-    }).catch(function(){});
+      if(b)b.addEventListener('click',applyUpdate);
+    }).catch(function(){
+      var b=document.getElementById('updateBtn');
+      if(b)b.addEventListener('click',hardReload);
+    });
   });
   navigator.serviceWorker.addEventListener('controllerchange',function(){
     if(applying)window.location.reload(); /* only after his tap */

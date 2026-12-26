@@ -1,4 +1,4 @@
-const CACHE='live-factory-2026-12-26-pwa-7';
+const CACHE='live-factory-2026-12-26-pwa-8';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
 self.addEventListener('install',e=>{
   // Download and WAIT: no skipWaiting here. The new version applies
@@ -15,6 +15,12 @@ self.addEventListener('fetch',e=>{
   // as-is until the user applies a waiting update. Network is only a
   // fallback when nothing is cached yet.
   if(e.request.mode==='navigate'){
+    // After his update tap the page reloads with ?update=... : serve the
+    // newest document from the network, never the old cache.
+    if(new URL(e.request.url).searchParams.has('update')){
+      e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;}).catch(()=>caches.match('./index.html')));
+      return;
+    }
     e.respondWith(caches.match('./index.html').then(hit=>hit||fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;})));
     return;
   }

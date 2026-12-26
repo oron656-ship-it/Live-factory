@@ -97,7 +97,7 @@
   #alignTag{margin-inline-start:auto;font-size:12px;font-weight:800;color:#0b6fc4;display:none}
   #selMenu .row{display:flex;gap:7px}
   /* ===== joystick + side buttons ===== */
-  #joy{position:fixed;z-index:18;inset-inline-start:14px;width:118px;height:118px;border-radius:50%;
+  #joy{position:fixed;z-index:60;inset-inline-start:14px;width:118px;height:118px;border-radius:50%;
        bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
        background:#ffffff;border:2px solid #7fa8c4;touch-action:none;
        box-shadow:0 4px 18px rgba(10,45,80,.25)}
@@ -321,7 +321,15 @@
   #app.rotated #worldPanel{top:56px}
   #app.rotated #navBar{top:56px}
   #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));left:auto;bottom:8px}
-  #app.rotated #joy{bottom:12px}
+  /* v21: in the rotated portrait layout, local right maps to the physical bottom edge.
+     Use the matching physical safe-area inset and keep the joystick above translucent UI layers. */
+  #app.rotated #joy{
+    top:auto;left:auto;
+    right:calc(14px + env(safe-area-inset-bottom,0px));
+    bottom:calc(12px + env(safe-area-inset-left,0px));
+    z-index:60;opacity:1;visibility:visible;filter:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
   #app.rotated #sideBtns{bottom:12px}
   /* rotated: no big return button - only a small corner pill */
   #app.rotated #rotateBtn{bottom:12px;left:50%;right:auto;
@@ -385,7 +393,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-20">
+<meta name="live-factory-version" content="2026-12-26-pwa-21">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -516,7 +524,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 20</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 21</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

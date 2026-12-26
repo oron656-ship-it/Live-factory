@@ -331,8 +331,8 @@
     backdrop-filter:none;-webkit-backdrop-filter:none;
   }
   #app.rotated #sideBtns{bottom:12px}
-  /* rotated: no big return button - only a small corner pill */
-  #app.rotated #rotateBtn{bottom:12px;left:50%;right:auto;
+  /* rotated: no return-to-portrait button (removed at Oron's request) */
+  #app.rotated #rotateBtn{display:none!important;bottom:12px;left:50%;right:auto;
              transform:translateX(-50%);min-height:38px;
              padding:6px 14px;font-size:13px;background:#145c2e}
   #app.rotated #updateBtn{bottom:76px}
@@ -475,7 +475,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-37">
+<meta name="live-factory-version" content="2026-12-26-pwa-38">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -606,7 +606,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 37</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 38</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -317,7 +317,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-9">
+<meta name="live-factory-version" content="2026-12-26-pwa-10">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -406,10 +406,11 @@
     navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
       watch(reg);
       reg.update().catch(function(){});
-      setInterval(function(){reg.update().catch(function(){});},5*60*1000);
+      setInterval(function(){reg.update().catch(function(){});if(reg.waiting){waitingWorker=reg.waiting;showButton();}},30*1000);
       document.addEventListener('visibilitychange',function(){
-        if(document.visibilityState==='visible')reg.update().catch(function(){});
+        if(document.visibilityState==='visible'){reg.update().catch(function(){});if(reg.waiting){waitingWorker=reg.waiting;showButton();}}
       });
+      window.addEventListener('pageshow',function(){reg.update().catch(function(){});if(reg.waiting){waitingWorker=reg.waiting;showButton();}});
       var b=document.getElementById('updateBtn');
       if(b)b.addEventListener('click',applyUpdate);
     }).catch(function(){
@@ -428,7 +429,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 10</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

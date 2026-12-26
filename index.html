@@ -393,6 +393,33 @@
   /* v30: toolbar a touch higher, flush with the edge so no hall
      shows above it; same size and design */
   #app.rotated #toolbar{top:0}
+
+  /* v32: different approach to the gray strip. Instead of relying on
+     the exact size/centre iOS reports (which changes after an update
+     reload) and a canvas bleeding past the app, the rotated app
+     itself is oversized by 120px on every side beyond the physical
+     screen and centred on the viewport. The scene canvas fills the
+     app exactly, so the hall paints past every physical edge no
+     matter what size iOS reports. Every UI edge offset is padded
+     back by the same 120px, so menu size/design/place are unchanged. */
+  #app.rotated{--rot-pad:120px}
+  #app.rotated #scene{inset:0;width:100%;height:100%}
+  #app.rotated #toolbar{top:var(--rot-pad)}
+  #app.rotated #status,#app.rotated #axisWidget,#app.rotated #worldPanel,#app.rotated #navBar{
+    top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad))}
+  #app.rotated #toast{top:calc(108px + env(safe-area-inset-top,0px) + var(--rot-pad))}
+  #app.rotated #zoomTag{top:calc(66px + env(safe-area-inset-top,0px) + var(--rot-pad))}
+  #app.rotated #status{right:calc(max(44px,calc(12px + env(safe-area-inset-bottom,0px))) + var(--rot-pad))}
+  #app.rotated #palette,#app.rotated #selMenu{
+    right:calc(max(44px,calc(12px + env(safe-area-inset-bottom,0px))) + var(--rot-pad));
+    bottom:calc(8px + env(safe-area-inset-left,0px) + var(--rot-pad))}
+  #app.rotated #joy{
+    right:calc(14px + env(safe-area-inset-bottom,0px) + var(--rot-pad));
+    bottom:calc(12px + env(safe-area-inset-left,0px) + var(--rot-pad))}
+  #app.rotated #sideBtns{bottom:calc(12px + env(safe-area-inset-left,0px) + var(--rot-pad))}
+  #app.rotated #rotateBtn{bottom:calc(12px + var(--rot-pad))}
+  #app.rotated #updateBtn{bottom:calc(76px + var(--rot-pad))}
+  #app.rotated #errBox{inset:auto calc(10px + var(--rot-pad)) calc(10px + var(--rot-pad)) calc(10px + var(--rot-pad))}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -400,7 +427,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-31">
+<meta name="live-factory-version" content="2026-12-26-pwa-32">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -531,7 +558,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 31</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 32</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5459,11 +5486,14 @@ function syncRotate(){
   /* When standalone uses physical screen dimensions for the rotated
      app, centre it in that same coordinate space. Mixing screen.height
      with the shorter visualViewport centre exposes a strip at the edge. */
-  var useScreenSize=!!(standalone&&window.screen);
-  var cx=useScreenSize?pw/2:(vv?vv.offsetLeft+vv.width/2:window.innerWidth/2);
-  var cy=useScreenSize?ph/2:(vv?vv.offsetTop+vv.height/2:window.innerHeight/2);
-  appEl.style.setProperty('--rot-w',ph+'px');
-  appEl.style.setProperty('--rot-h',pw+'px');
+  /* v32: oversize the rotated app itself by 120px on every side and
+     centre it on the viewport (not on an assumed screen centre), so
+     it covers the physical screen whatever size/centre iOS reports
+     after an update reload. UI offsets pad back by --rot-pad. */
+  var cx=vv?vv.offsetLeft+vv.width/2:window.innerWidth/2;
+  var cy=vv?vv.offsetTop+vv.height/2:window.innerHeight/2;
+  appEl.style.setProperty('--rot-w',(ph+240)+'px');
+  appEl.style.setProperty('--rot-h',(pw+240)+'px');
   appEl.style.setProperty('--rot-center-x',cx+'px');
   appEl.style.setProperty('--rot-center-y',cy+'px');
   window.__rotCX=cx;window.__rotCY=cy;
@@ -6719,7 +6749,7 @@ var VIEW_PRESETS={
 var freeOrbit={az:-0.78,pol:0.92,dist:21};  /* remembered free-view angle */
 function validMode(m){return['walk','top','front','side','free'].indexOf(m)>=0?m:'walk';}
 function isOrbitMode(){return mode==='front'||mode==='side'||mode==='free';}
-function viewAspect(){var b=isRotated()?192:0;return (appEl.clientWidth+b)/Math.max(1,appEl.clientHeight+b);}
+function viewAspect(){var b=0;return (appEl.clientWidth+b)/Math.max(1,appEl.clientHeight+b);}
 function applyCameraFov(){
   var a=viewAspect();
   if(mode==='walk')camera.fov=(a<0.8)?Math.max(walkFov,72):walkFov;
@@ -7153,7 +7183,7 @@ var pointers={};        /* pointerId -> {x,y} app-local, canvas touches only */
 var pinch=null;         /* active two-finger gesture */
 var gestureLock=false;  /* true from pinch start until all fingers lift */
 function pickLocal(p){
-  var W=appEl.clientWidth,H=appEl.clientHeight,b=isRotated()?96:0;
+  var W=appEl.clientWidth,H=appEl.clientHeight,b=0;
   ndc.set(((p.x+b)/(W+2*b))*2-1,-((p.y+b)/(H+2*b))*2+1);
   ray.setFromCamera(ndc,camera);
   var hits=ray.intersectObjects(itemsGroup.children,true);
@@ -7348,7 +7378,7 @@ function resize(){
      mode, zoom, selection and layout are left exactly as they are */
   var w=appEl.clientWidth,h=appEl.clientHeight;
   if(!w||!h)return;
-  var b=isRotated()?192:0; /* canvas overscan bleed, see CSS */
+  var b=0; /* v32: app itself oversized, canvas fills it */
   if(!glLost){          /* no renderer calls while the context is gone */
     renderer.setPixelRatio(cappedPixelRatio(w+b,h+b));
     renderer.setSize(w+b,h+b,false);

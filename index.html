@@ -522,6 +522,18 @@
   #toolbar .seg button.on{background:#075f9e!important;background-color:#075f9e!important;color:#ffffff!important}
   #toolbar #backBtn{background:#bfe8cc!important;background-color:#bfe8cc!important;color:#073d1b!important}
   .sideBtn.on{background:#075f9e!important;background-color:#075f9e!important;color:#ffffff!important}
+
+  /* v46: small camera-align button above the joystick (approved).
+     Aligns the camera straight wherever the user walked/turned.
+     No other size/design change. */
+  #alignBtn{position:fixed;z-index:60;inset-inline-start:14px;width:118px;min-height:42px;
+    bottom:calc(144px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    border-radius:999px;background:#0b6fc4;color:#ffffff;border:2.5px solid #ffffff;
+    font-size:15px;font-weight:900;box-shadow:0 4px 18px rgba(2,24,39,.5);opacity:1}
+  body.sheet #alignBtn{display:none}
+  #app.rotated #alignBtn{inset-inline-start:auto;
+    right:calc(14px + env(safe-area-inset-bottom,0px) + var(--rot-pad));
+    bottom:calc(138px + env(safe-area-inset-left,0px) + var(--rot-pad))}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -529,7 +541,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-45">
+<meta name="live-factory-version" content="2026-12-27-pwa-46">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -660,7 +672,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 45</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 46</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -732,6 +744,7 @@
   <div id="joyKnob"></div>
 </div>
 
+<button id="alignBtn" type="button">⟳ יישור</button>
 <div id="sideBtns">
   <div id="zoomBtns">
     <button class="sideBtn" id="zoomIn" type="button"><span class="glyph">＋</span>קרוב</button>
@@ -6951,6 +6964,19 @@ $('navCenter').addEventListener('click',function(){
   else if(mode==='top'){topTarget.set(0,0,0);topHeight=19;}
   showToast('⌖ המבט מורכז');saveUiState();
 });
+/* v46: align camera straight wherever the user walked or turned:
+   walk snaps yaw to the nearest straight direction and levels pitch,
+   top returns to centre, orbit views return to their straight preset. */
+$('alignBtn').addEventListener('click',function(){
+  if(mode==='walk'){
+    var step=Math.PI/2;
+    player.yaw=Math.round(player.yaw/step)*step;
+    player.pitch=START.pitch;
+  }else if(mode==='top'){topTarget.set(0,0,0);topHeight=19;}
+  else if(isOrbitMode()){applyOrbitPreset(mode);updateWallVisibility();}
+  showToast('⟳ המצלמה יושרה');saveUiState();
+});
+
 var zoomTagTimer=null;
 function showZoomTag(){
   var tag=$('zoomTag');
@@ -7332,7 +7358,7 @@ $('importYes').addEventListener('click',function(){
 });
 
 /* stop menu touches from reaching canvas handlers */
-['toolbar','palette','selMenu','sideBtns','joy','worldPanel','navBar'].forEach(function(id){
+['toolbar','palette','selMenu','sideBtns','joy','alignBtn','worldPanel','navBar'].forEach(function(id){
   $(id).addEventListener('pointerdown',function(e){e.stopPropagation();});
 });
 

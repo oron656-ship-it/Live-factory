@@ -468,6 +468,37 @@
   #app.rotated #worldPanel{
     left:calc(var(--rot-pad) + 152px)!important;
     transform:none!important}
+
+  /* v39: top toolbar fully closed and opaque, dark readable text;
+     placement/world buttons and axis cube opaque and clear too.
+     Same size and design. In rotated mode the toolbar ends were
+     not padded back by --rot-pad, so its end ran past the physical
+     screen edge: not closed, save text clipped, washed out under
+     the status-bar blur. Pad both ends back inside the visible
+     area and inset the top a touch so the border closes all round. */
+  #toolbar{background:#ffffff!important;opacity:1!important;filter:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    border:1.5px solid #5b8db4!important;color:#06283f!important}
+  #toolbar .brand{color:#06283f!important;opacity:1!important}
+  #toolbar .brand small{color:#0b4f82!important;opacity:1!important}
+  #toolbar .seg{background:#dbe9f5!important;opacity:1!important}
+  #toolbar .seg button{background:#dbe9f5!important;color:#0d2f47!important;opacity:1!important}
+  #toolbar .seg button.on{background:#0b6fc4!important;color:#ffffff!important}
+  #toolbar .navBtn{background:#dbe9f5!important;color:#0d2f47!important;opacity:1!important}
+  #toolbar .navBtn:disabled{background:#dbe9f5!important;color:#33586f!important;opacity:1!important}
+  #toolbar #backBtn{background:#dff2e4!important;color:#145c2e!important;opacity:1!important}
+  #toolbar #saveState{color:#145c2e!important;opacity:1!important}
+  #toolbar #saveState.dirty{color:#8a5a00!important}
+  #app.rotated #toolbar{
+    top:calc(var(--rot-pad) + 6px);
+    left:calc(var(--rot-pad) + env(safe-area-inset-top,0px) + 8px);
+    right:calc(var(--rot-pad) + env(safe-area-inset-bottom,0px) + 8px)}
+  .sideBtn,#axisWidget{background:#ffffff!important;opacity:1!important;filter:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    border:2px solid #5b8db4!important;color:#06283f!important}
+  .sideBtn .glyph{opacity:1!important}
+  .sideBtn.on{background:#0b6fc4!important;color:#ffffff!important}
+  #axisWidget .cap{color:#0d2f47!important;opacity:1!important}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -475,7 +506,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-38">
+<meta name="live-factory-version" content="2026-12-26-pwa-39">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -606,7 +637,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 38</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 39</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

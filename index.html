@@ -12,10 +12,10 @@
      -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
   img,canvas{-webkit-user-drag:none;user-drag:none}
-  html,body{margin:0;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#a9bfd2}
-  body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:#a9bfd2;color:#0d2233;padding:0}
+  html,body{margin:0;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#cfe0ee}
+  body{font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:#cfe0ee;color:#0d2233;padding:0}
   #app{position:fixed;inset:0;overflow:hidden;container-type:size;touch-action:none}
-  #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#a9bfd2}
+  #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#cfe0ee}
   button{font-family:inherit;cursor:pointer;border:0}
   .panel{background:#ffffff;border:1.5px solid #7fa8c4;color:#0d2f47;
          border-radius:14px;box-shadow:0 6px 24px rgba(10,45,80,.18)}
@@ -284,7 +284,7 @@
   @media (orientation:portrait){#rotateBtn{display:block}#updateBtn{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   #app.rotated{inset:auto;top:50%;left:50%;width:100dvh;height:100dvw;
                width:var(--rot-w,100dvh);height:var(--rot-h,100dvw);
-               background:#a9bfd2;
+               background:#cfe0ee;
                transform:translate(-50%,-50%) rotate(90deg)}
   /* iOS standalone can report a viewport shorter than the physical
      screen (home-indicator strip). Overscan only the 3D canvas by

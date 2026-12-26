@@ -387,17 +387,10 @@
     font-size:14px;
   }
 
-  /* v27: top toolbar fully opaque, inset from edge, dark clear buttons */
+  /* v28: top toolbar same design/size, only fully opaque and inset from edge */
   #toolbar{background:#ffffff!important;opacity:1!important;filter:none!important;
-    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-    border:2px solid #5b8db4;z-index:40;box-shadow:0 6px 24px rgba(10,45,80,.35)}
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;z-index:40}
   #app.rotated #toolbar{top:calc(14px + env(safe-area-inset-right,0px))}
-  #toolbar .seg{background:#c9ddef}
-  #toolbar .seg button{color:#06283f;font-weight:900}
-  #toolbar .navBtn{background:#c9ddef;color:#06283f;border:1.5px solid #5b8db4;font-weight:900}
-  #toolbar .navBtn:disabled{background:#dbe7f1;color:#33566e;opacity:1}
-  #toolbar .brand{color:#06283f}
-  #toolbar .brand small{color:#0b4a73!important}
 </style>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -405,7 +398,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-26-pwa-27">
+<meta name="live-factory-version" content="2026-12-26-pwa-28">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -536,7 +529,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 27</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 28</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

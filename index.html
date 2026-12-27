@@ -625,9 +625,10 @@
   #cancelTool{display:none;background:linear-gradient(180deg,#8a5a00,#5f3d00);
     border-color:#ffd54a;color:#fff6dd}
   #cancelTool.show{display:block}
-  #cancelToolOut{display:none;position:fixed;z-index:79;left:50%;transform:translateX(-50%);bottom:calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:44px;padding:8px 18px;border-radius:12px;background:linear-gradient(180deg,#8a5a00,#5f3d00);border:1.5px solid #ffd54a;color:#fff6dd;font-size:15px;font-weight:900}
+  #cancelToolOut{display:none;position:fixed;z-index:79;left:50%;transform:translateX(-50%);bottom:calc(55px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:44px;padding:8px 18px;border-radius:12px;background:linear-gradient(180deg,#8a5a00,#5f3d00);border:1.5px solid #ffd54a;color:#fff6dd;font-size:15px;font-weight:900}
   #cancelToolOut.show{display:block}
-  #app.rotated #cancelToolOut{bottom:calc(128px + var(--rot-pad))}
+  #app.rotated #cancelToolOut{bottom:calc(39px + env(safe-area-inset-left,0px) + var(--rot-pad))}
+  @media (max-height:540px){#cancelToolOut{bottom:calc(39px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   /* portrait phone: toolbar wraps taller, rotate button sits below */
   @media (orientation:portrait) and (max-width:820px){
     #palette{top:calc(122px + env(safe-area-inset-top,0px));
@@ -687,7 +688,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-55">
+<meta name="live-factory-version" content="2026-12-27-pwa-56">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -818,7 +819,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 55</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 56</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -7852,6 +7852,7 @@ function startPinch(){
   gestureLock=true;
 }
 function pinchMove(){
+  if(Object.keys(pointers).length!==2)return; /* v78: zoom only with exactly two fingers */
   var a=pointers[pinch.ids[0]],b=pointers[pinch.ids[1]];
   if(!a||!b)return;
   var dist=Math.hypot(a.x-b.x,a.y-b.y);
@@ -7877,7 +7878,11 @@ function pinchMove(){
   }
   zoomOnSelected();showZoomTag();
 }
+window.addEventListener('pointerup',function(e){delete pointers[e.pointerId];if(Object.keys(pointers).length<2)pinch=null;});
+window.addEventListener('pointercancel',function(e){delete pointers[e.pointerId];if(Object.keys(pointers).length<2)pinch=null;});
 canvas.addEventListener('pointerdown',function(e){
+  /* v78: a missed pointerup must not turn the next single finger into a pinch zoom */
+  if(e.isPrimary){pointers={};pinch=null;gestureLock=false;}
   canvas.setPointerCapture(e.pointerId);
   var lp=localPoint(e);
   pointers[e.pointerId]=lp;

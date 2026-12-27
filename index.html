@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-70">
+<meta name="live-factory-version" content="2026-12-27-pwa-71">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 70</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 71</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7107,6 +7107,7 @@ function applyCameraFov(){
   else if(mode==='top')camera.fov=(a<0.8)?72:WALK_FOV;
   else camera.fov=(a<0.8)?80:50; /* narrow portrait: wider lens, hall stays straight */
   camera.up.set(0,1,0); /* floor always down, no camera roll */
+  if(camera.clearViewOffset)camera.clearViewOffset(); camera.filmOffset=0; /* v71 straight centre zoom */
   camera.updateProjectionMatrix();
 }
 function applyOrbitPreset(m){
@@ -7734,7 +7735,7 @@ function startPinch(){
   pinch={ids:[ids[0],ids[1]],
     dist0:Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)),
     height0:topHeight,fov0:walkFov,orbit0:orbit.dist,
-    anchor:(mode==='top')?pickLocal(centre).floor:null};
+    anchor:null}; /* v71: regular zoom, no anchor, straight to centre both ways */
   gestureLock=true;
 }
 function pinchMove(){
@@ -7747,16 +7748,7 @@ function pinchMove(){
     var h=Math.max(TOP_MIN,Math.min(TOP_MAX,pinch.height0/ratio));
     if(reduced)h=Math.round(h);             /* stepped, gentle zoom */
     h=Math.max(TOP_MIN,Math.min(TOP_MAX,h));
-    topHeight=h;
-    if(pinch.anchor){
-      /* keep the floor point under the pinch centre under the fingers:
-         screen-up is world -z, screen-right is world +x in top view */
-      var W=appEl.clientWidth,H=appEl.clientHeight;
-      var halfH=Math.tan(WALK_FOV*Math.PI/360)*h,halfW=halfH*(W/H);
-      var nx=(centre.x/W)*2-1,ny=-(centre.y/H)*2+1;
-      topTarget.x=Math.max(-hw,Math.min(hw,pinch.anchor.x-nx*halfW));
-      topTarget.z=Math.max(-hd,Math.min(hd,pinch.anchor.z+ny*halfH));
-    }
+    topHeight=h; /* v71: centre stays fixed, zoom in/out straight */
   }else if(isOrbitMode()){
     var od=pinch.orbit0/ratio;
     if(reduced)od=Math.round(od);           /* stepped, gentle zoom */

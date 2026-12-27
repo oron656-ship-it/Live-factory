@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-112">
+<meta name="live-factory-version" content="2026-12-28-pwa-113">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 112</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 113</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5884,7 +5884,7 @@ var M={
   glass:new THREE.MeshPhysicalMaterial({color:0x9fd2f2,roughness:0.08,metalness:0,transparent:true,opacity:0.32,depthWrite:false}),
   strip:new THREE.MeshStandardMaterial({color:0x0b6fc4,emissive:0x1e9bff,emissiveIntensity:1.6,roughness:0.4}),
   stripSoft:new THREE.MeshStandardMaterial({color:0xbfe6ff,emissive:0x7cc7ff,emissiveIntensity:0.9,roughness:0.4}),
-  steel:mat(0xb9c7d4,0.3,0.9), darkSteel:mat(0x5a6b7a,0.4,0.85),
+  steel:mat(0xb9c7d4,0.3,0.9), darkSteel:mat(0x7f909d,0.4,0.85),
   galv:new THREE.MeshStandardMaterial({color:0xb9bec4,roughness:0.42,metalness:0.35,emissive:0x4a5057,emissiveIntensity:0.38}) /* v100: realistic metallic gray cable tray, visible on iPhone (low metalness + self-brightness, not black) */,
   galvDark:new THREE.MeshStandardMaterial({color:0x8b9299,roughness:0.45,metalness:0.35,emissive:0x343a40,emissiveIntensity:0.35}),
   cabinet:mat(0xe9f0f6,0.42,0.35), cabinetDoor:mat(0xd7e4ef,0.45,0.3),
@@ -7449,7 +7449,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-112',
+  window.__lockedSettings={version:'2026-12-28-pwa-113',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);

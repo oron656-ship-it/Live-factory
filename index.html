@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-110">
+<meta name="live-factory-version" content="2026-12-28-pwa-111">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 110</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 111</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7229,7 +7229,7 @@ function setMode(m){
   }
   applyCameraFov();
   updateWallVisibility();
-  if(selected)centerSelectedInView(); /* v107: switching view keeps item centred */
+  /* v111: selection never moves/rotates/zooms the camera */
   defaultStatus();updateNavBtns();saveUiState();
 }
 document.querySelectorAll('[data-view]').forEach(function(btn){
@@ -7272,56 +7272,9 @@ function centerSelectedInView(){ /* v107: item centre = screen centre, every vie
   }
   return true;
 }
-function zoomOnSelected(){ /* v107: pinch/buttons zoom on the item, not hall/screen centre */
-  centerSelectedInView();
-}
-function focusSelected(){ /* v109: tap shows the item's FRONT, never its back; item itself never rotates */
-  if(!selected)return;
-  var c=itemFocusCenter(selected),size=itemFocusSize(selected);
-  var rot=selected.obj.rotation.y;
-  var fx=Math.sin(rot),fz=Math.cos(rot); /* local +Z = front face */
-  /* v110: keep the camera as it is - position, zoom and angle stay.
-     Only centre the item, and only if its back is to the user move
-     the camera to the front side at the same distance. */
-  if(mode==='walk'){
-    var px=player.pos.x-c.x,pz=player.pos.z-c.z;
-    if(px*fx+pz*fz<=0){ /* back to user: same distance, front side */
-      var dist=Math.max(3.5,Math.min(7,Math.hypot(px,pz)||size*2.2));
-      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+fx*dist));
-      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+fz*dist));
-    }
-  }else if(isOrbitMode()){
-    var cx=Math.sin(orbit.az),cz=Math.cos(orbit.az);
-    if(cx*fx+cz*fz<=0)orbit.az=Math.atan2(fx,fz); /* front only, dist/pol kept */
-    updateWallVisibility();
-  }
-  centerSelectedInView();
-  showToast('◎ '+TYPES[selected.type].name+' נבחר');
-  /* camera state is not saved over the user's own camera on selection */
-}
-function focusPlacedItem(){ /* v108: a newly placed item is shown from its own side angle, zoomed on it */
-  if(!selected)return;
-  var c=itemFocusCenter(selected),size=itemFocusSize(selected);
-  /* the item's side face points along its local +Z; view it from the
-     hall side of that face so the camera never sits inside a wall */
-  var rot=selected.obj.rotation.y;
-  var dx=Math.sin(rot),dz=Math.cos(rot);
-  /* v109: never flip to the back side */
-  if(mode==='walk'){
-    var want=Math.max(3.5,Math.min(7,size*2.2));
-    player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+dx*want));
-    player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+dz*want));
-  }else if(mode==='top'){
-    topHeight=Math.max(8,Math.min(16,size*2.6));
-  }else if(isOrbitMode()){
-    orbit.az=Math.atan2(dx,dz);   /* camera on the item's side face */
-    orbit.pol=1.25;               /* near eye level, horizon straight */
-    orbit.dist=Math.max(8,Math.min(16,size*2.6));
-    updateWallVisibility();
-  }
-  centerSelectedInView();
-  saveUiState();
-}
+function zoomOnSelected(){ /* v111: zoom stays straight; selection does not move camera */ }
+function focusSelected(){ /* v111: selection only marks + opens menu; camera untouched */ if(selected)showToast('◎ '+TYPES[selected.type].name+' נבחר'); }
+function focusPlacedItem(){ /* v111: placed item selected + menu; camera untouched */ }
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
@@ -7488,7 +7441,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-110',
+  window.__lockedSettings={version:'2026-12-28-pwa-111',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
@@ -8169,14 +8122,13 @@ function endPointer(e,cancelled){
       var np=clampToHall(applySnap(p.floor.clone()),TYPES[armedTool].foot);
       var item=addItem(armedTool,np.x,np.z,0);
       disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
-      /* v108: the placed item is selected at once, its menu opens and
-         the camera focuses on it from its side angle, zoomed on it */
+      /* v111: placed item selected, menu opens, camera untouched */
       select(item);focusPlacedItem();
       $('selMenu').classList.add('open');sheetOpen();
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
         setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב הופך אותה במקום · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
-      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> ונבחר — רואים אותו מזווית הצד שלו, התפריט שלו פתוח · לעוד אחד בוחרים שוב מההצבה');
+      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> ונבחר — התפריט שלו פתוח, המצלמה לא זזה · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');
     }

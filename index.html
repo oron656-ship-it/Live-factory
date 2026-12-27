@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-103">
+<meta name="live-factory-version" content="2026-12-28-pwa-106">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -803,14 +803,20 @@
     }
   }
   var EMBEDDED=(document.querySelector('meta[name="live-factory-version"]')||{}).content||'',remoteNewer=false;
+  function verNum(v){var m=/pwa-(\d+)/.exec(v||'');return m?parseInt(m[1],10):0;}
   function checkVersion(){
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
-      if(j&&j.version&&j.version!==EMBEDDED){remoteNewer=true;showButton();}
+      /* Only a strictly newer version shows the button. A stamp
+         mismatch alone (e.g. version.json bumped without index.html)
+         must never loop the update button forever. */
+      if(j&&j.version&&verNum(j.version)>verNum(EMBEDDED)){remoteNewer=true;showButton();}
     }).catch(function(){});
   }
   window.addEventListener('load',function(){
-    checkVersion();setInterval(checkVersion,30*1000);
+    checkVersion();setInterval(checkVersion,15*1000);
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkVersion();});
+    window.addEventListener('pageshow',checkVersion);
+    window.addEventListener('focus',checkVersion);
     navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
       watch(reg);
       reg.update().catch(function(){});
@@ -838,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 103</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 106</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7435,7 +7441,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-27-pwa-103',
+  window.__lockedSettings={version:'2026-12-28-pwa-106',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);

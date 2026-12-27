@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-80">
+<meta name="live-factory-version" content="2026-12-27-pwa-81">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 80</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 81</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6860,9 +6860,17 @@ function removeItem(item){
 /* selection ring only — no axis/alignment/center lines in the hall.
    Alignment is indicated solely by the "מיושר על ציר" tag in the
    selection menu, so walk and top view stay clean by default. */
-var ring=new THREE.Mesh(new THREE.RingGeometry(0.62,0.72,48),
-  new THREE.MeshBasicMaterial({color:0x0b6fc4,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false}));
-ring.rotation.x=-Math.PI/2;ring.position.y=0.02;ring.visible=false;ring.renderOrder=5;scene.add(ring);
+var ring=new THREE.Mesh(new THREE.RingGeometry(0.58,0.78,48),
+  new THREE.MeshBasicMaterial({color:0xff9500,transparent:true,opacity:1,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));
+ring.rotation.x=-Math.PI/2;ring.position.y=0.03;ring.visible=false;ring.renderOrder=9;scene.add(ring);
+var selBox=null; /* v81: clear orange outline so selection is felt, not only menu */
+function refreshSelBox(){
+  if(selBox){scene.remove(selBox);selBox.geometry.dispose();selBox.material.dispose();selBox=null;}
+  if(!selected)return;
+  selBox=new THREE.BoxHelper(selected.obj,0xff9500);
+  selBox.material.depthTest=false;selBox.material.transparent=true;selBox.material.opacity=1;
+  selBox.renderOrder=10;scene.add(selBox);
+}
 function refreshGuides(){
   var tag=document.getElementById('alignTag');tag.style.display='none';
   if(!selected)return;
@@ -6944,7 +6952,7 @@ function select(item){
     ring.visible=false;
     $('selMenu').classList.remove('open');
   }
-  sheetOpen();refreshGuides();defaultStatus();saveUiState();
+  refreshSelBox();sheetOpen();refreshGuides();defaultStatus();saveUiState();
 }
 function updateSelPos(){
   if(!selected)return;var p=selected.obj.position;
@@ -6954,6 +6962,7 @@ function updateSelPos(){
     ' · סיבוב '+Math.round(((selected.obj.rotation.y*180/Math.PI)%360+360)%360)+'°';
   ring.position.x=p.x;ring.position.z=p.z;
   ring.position.y=TYPES[selected.type].ringY||0.02;
+  if(selBox)selBox.update();
 }
 
 /* ---------- MODULE 5: STORAGE (local, on this device) ---------- */
@@ -7146,9 +7155,9 @@ var player={pos:new THREE.Vector3(START.x,EYE,START.z),yaw:START.yaw,pitch:START
 var topTarget=new THREE.Vector3(0,0,0),topHeight=(appEl.clientWidth<appEl.clientHeight)?27:19;
 var WALK_FOV=62;   /* 100% zoom reference; pinch zoom narrows/widens walkFov */
 var DEFAULT_WALK_FOV=90,walkFov=DEFAULT_WALK_FOV;   /* Oron chose 60% default (v70) */
-var TOP_MIN=8,TOP_MAX=34,FOV_MIN=28,FOV_MAX=90;   /* 90 = 60% zoom, widest */
+var TOP_MIN=5,TOP_MAX=34,FOV_MIN=28,FOV_MAX=90;   /* 90 = 60% zoom, widest */
 var zoomDefaultV70=true;   /* fresh install already at 60%; old saves migrate once in restore */
-var ORBIT_MIN=9,ORBIT_MAX=42;
+var ORBIT_MIN=4,ORBIT_MAX=42; /* v81 zoom close on selected item */
 var orbit={target:new THREE.Vector3(0,1.6,0),dist:22,az:0.75,pol:1.02};
 var VIEW_PRESETS={
   front:{az:0,pol:1.50,dist:18,ty:2.2},
@@ -7240,6 +7249,27 @@ function zoomOnSelected(){ /* v77: aim exactly at item centre, clamped so zoom n
   }
   else if(mode==='top'){topTarget.x=ix;topTarget.z=iz;}
   else if(isOrbitMode()){orbit.target.set(ix,Math.max(0.6,Math.min(2.2,cy)),iz);}
+}
+function focusSelected(){ /* v81: selecting approaches the item, zoom then works straight on it */
+  if(!selected)return;
+  zoomOnSelected();
+  var ix=selected.obj.position.x,iz=selected.obj.position.z;
+  if(mode==='walk'){
+    var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.hypot(dx,dz);
+    var want=3.2;
+    if(dist>want&&dist>0.01){
+      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,ix-dx/dist*want));
+      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,iz-dz/dist*want));
+    }
+    zoomOnSelected();
+    if(walkFov>62){walkFov=62;applyCameraFov();}
+  }else if(mode==='top'){
+    topTarget.x=ix;topTarget.z=iz;topHeight=Math.min(topHeight,10);
+  }else if(isOrbitMode()){
+    orbit.dist=Math.min(orbit.dist,10);zoomOnSelected();updateWallVisibility();
+  }
+  showToast('◎ '+TYPES[selected.type].name+' נבחר');
+  saveUiState();
 }
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
@@ -8028,10 +8058,11 @@ function endPointer(e,cancelled){
     }else if(!d.moved&&!d.item.locked&&d.prevSelected===d.item){
       /* v74: a tap on the item locks it; a drag still moves it.
          Unlocking stays only from the item menu. */
-      d.item.locked=true;saveLayout();select(d.item);
+      d.item.locked=true;saveLayout();select(d.item);focusSelected();
       commitHistory('נעילת '+TYPES[d.item.type].name);
       setStatus('<b>'+TYPES[d.item.type].name+'</b> 🔒 נעול בלחיצה — לא יזוז בטעות. פתיחה רק מהתפריט שלו');
     }else if(d.prevSelected!==d.item){
+      focusSelected();
       commitHistory('בחירת '+TYPES[d.item.type].name);
     }
   }else if((d.kind==='look'||d.kind==='pan'||d.kind==='orbit')&&!d.moved){

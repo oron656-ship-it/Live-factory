@@ -688,7 +688,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-58">
+<meta name="live-factory-version" content="2026-12-27-pwa-59">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -819,7 +819,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 58</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 59</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7776,11 +7776,11 @@ function endPointer(e,cancelled){
     if(p.floor&&Math.abs(p.floor.x)<=hw&&Math.abs(p.floor.z)<=hd){
       var np=clampToHall(applySnap(p.floor.clone()),TYPES[armedTool].foot);
       var item=addItem(armedTool,np.x,np.z,0);
+      disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
         setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> בתקרה, סימון צהוב ברצפה מתחתיה · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
-      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · אפשר להמשיך להציב, או לסגור את ההצבה ולסדר');
-      /* stay armed for placing more of the same; selection via tapping after closing */
+      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');
     }

@@ -172,7 +172,7 @@
   /* when a bottom sheet is open, lift side controls above it */
   body.sheet #sideBtns{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.sheet #joy{display:none}
-  #updateBtn{position:fixed;z-index:40;left:50%;transform:translateX(-50%);
+  #updateBtn{position:fixed;z-index:80;left:50%;transform:translateX(-50%);
              bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
              min-height:52px;padding:10px 22px;border-radius:999px;display:none;
              background:#145c2e;color:#ffffff;border:2px solid #ffffff;
@@ -684,7 +684,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-53">
+<meta name="live-factory-version" content="2026-12-27-pwa-54">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -815,7 +815,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 53</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 54</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

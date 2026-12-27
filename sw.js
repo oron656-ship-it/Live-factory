@@ -1,4 +1,4 @@
-const CACHE='live-factory-2026-12-27-pwa-53';
+const CACHE='live-factory-2026-12-27-pwa-54';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
 self.addEventListener('install',e=>{
   // Download and WAIT: no skipWaiting here. The new version applies
@@ -17,6 +17,12 @@ self.addEventListener('message',e=>{
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
+  // version.json must always come fresh from the network, never from
+  // cache, or the update button may never appear.
+  if(new URL(e.request.url).pathname.endsWith('/version.json')){
+    e.respondWith(fetch(e.request,{cache:'no-store'}));
+    return;
+  }
   // Cache-first, including documents: the running version stays exactly
   // as-is until the user applies a waiting update. Network is only a
   // fallback when nothing is cached yet.

@@ -694,7 +694,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-66">
+<meta name="live-factory-version" content="2026-12-27-pwa-67">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -825,7 +825,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 66</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 67</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5860,6 +5860,8 @@ var M={
   strip:new THREE.MeshStandardMaterial({color:0x0b6fc4,emissive:0x1e9bff,emissiveIntensity:1.6,roughness:0.4}),
   stripSoft:new THREE.MeshStandardMaterial({color:0xbfe6ff,emissive:0x7cc7ff,emissiveIntensity:0.9,roughness:0.4}),
   steel:mat(0xb9c7d4,0.3,0.9), darkSteel:mat(0x5a6b7a,0.4,0.85),
+  galv:new THREE.MeshStandardMaterial({color:0xe3ecf4,roughness:0.42,metalness:0.35,emissive:0x2e3942,emissiveIntensity:0.32}),
+  galvDark:new THREE.MeshStandardMaterial({color:0xaebfcf,roughness:0.48,metalness:0.35,emissive:0x232d36,emissiveIntensity:0.3}),
   cabinet:mat(0xe9f0f6,0.42,0.35), cabinetDoor:mat(0xd7e4ef,0.45,0.3),
   screen:new THREE.MeshStandardMaterial({color:0x06283f,emissive:0x0e7fc4,emissiveIntensity:1.1,roughness:0.3}),
   yellow:mat(0xf5b301,0.5,0.1), blue:mat(0x0b6fc4,0.45,0.2),
@@ -6219,30 +6221,30 @@ function buildPanel(){
 function buildTray(){
   var g=new THREE.Group(),L=3,H=TRAY_H;
   [-0.25,0.25].forEach(function(z){                              /* side rails */
-    box(L,0.12,0.03,M.steel,0,H,z,g);
-    box(L,0.03,0.09,M.steel,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
-    box(L,0.03,0.07,M.steel,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
+    box(L,0.12,0.03,M.galv,0,H,z,g);
+    box(L,0.03,0.09,M.galv,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
+    box(L,0.03,0.07,M.galv,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
   });
   for(var i=0;i<=10;i++)                                         /* rungs */
-    box(0.06,0.03,0.5,M.steel,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
+    box(0.06,0.03,0.5,M.galv,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
   [[-0.13,M.drainDark],[0,M.blue],[0.13,M.yellow]].forEach(function(cab){
     var c=cyl(0.035,0.035,L-0.06,cab[1],0,H-0.005,cab[0],g,12);  /* cables */
     c.rotation.z=Math.PI/2;
   });
   [-1.2,1.2].forEach(function(x){                                /* wall brackets */
-    box(0.07,0.05,0.74,M.darkSteel,x,H-0.1,0,g);                 /* cross bar */
-    box(0.06,0.05,0.55,M.darkSteel,x,H-0.22,-0.42,g);            /* bracket arm to wall */
-    box(0.16,0.5,0.04,M.darkSteel,x,H-0.22,-0.7,g);              /* wall plate */
-    var brace=box(0.04,0.62,0.04,M.steel,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
+    box(0.07,0.05,0.74,M.galvDark,x,H-0.1,0,g);                 /* cross bar */
+    box(0.06,0.05,0.55,M.galvDark,x,H-0.22,-0.42,g);            /* bracket arm to wall */
+    box(0.16,0.5,0.04,M.galvDark,x,H-0.22,-0.7,g);              /* wall plate */
+    var brace=box(0.04,0.62,0.04,M.galv,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
     [-0.16,0.16].forEach(function(dy){                           /* wall bolts */
-      cyl(0.025,0.025,0.04,M.steel,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
+      cyl(0.025,0.025,0.04,M.galv,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
     });
   });
   [-L/2+0.02,L/2-0.02].forEach(function(x){                      /* splice plates */
     [-0.27,0.27].forEach(function(z){
-      box(0.05,0.14,0.02,M.darkSteel,x,H,z,g);
-      cyl(0.018,0.018,0.03,M.steel,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
-      cyl(0.018,0.018,0.03,M.steel,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
+      box(0.05,0.14,0.02,M.galvDark,x,H,z,g);
+      cyl(0.018,0.018,0.03,M.galv,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
+      cyl(0.018,0.018,0.03,M.galv,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
     });
   });
   box(0.2,0.03,0.05,mat(0x1c7a3d,0.5,0.2),-1.2,H-0.13,0.2,g);    /* earth strap */
@@ -6704,8 +6706,7 @@ function clampToHall(p,foot){
   p.z=Math.max(-hd+foot,Math.min(hd-foot,p.z));return p;
 }
 /* v66: cable tray is wall-mounted (Oron's choice): it always sits flush
-   against a wall, slides only along that wall, and rotating it moves it
-   to the next wall. Wall plate is at local z=-0.72, tray is 3m long. */
+   against a wall, slides only along that wall, and rotating flips it in place. Wall plate is at local z=-0.72, tray is 3m long. */
 var TRAY_WALL_OFF=0.72,TRAY_HALF=1.5;
 var TRAY_WALL_NAMES={n:'הקיר הצפוני',s:'הקיר הדרומי',e:'הקיר המזרחי',w:'הקיר המערבי'};
 function trayWallPose(wall,along){
@@ -7383,14 +7384,13 @@ $('clearBtn').addEventListener('click',function(){
 $('rotBtn').addEventListener('click',function(){
   if(!selected)return;
   if(selected.type==='tray'){
-    var cur=trayWallOf(selected),along=trayAlongOf(selected,cur);
-    var next={n:'w',w:'s',s:'e',e:'n'}[cur];
-    var pose=trayWallPose(next,along);
-    selected.obj.position.x=pose.x;selected.obj.position.z=pose.z;
-    selected.obj.rotation.y=pose.rot;
+    /* v67: rotate in place (Oron: it escaped to the far end of the
+       next wall). Flip end-to-end, same centre, same wall, still flush. */
+    var cur=trayWallOf(selected);
+    selected.obj.scale.x*=-1;
     saveLayout();refreshGuides();updateSelPos();
-    commitHistory('סיבוב תעלת כבלים ל'+TRAY_WALL_NAMES[next]);
-    setStatus('<b>תעלת כבלים</b> סובבה ונצמדה ל'+TRAY_WALL_NAMES[next]+' · גוררים אותה לאורך הקיר');
+    commitHistory('סיבוב תעלת כבלים במקום');
+    setStatus('<b>תעלת כבלים</b> סובבה במקום ונשארה צמודה ל'+TRAY_WALL_NAMES[cur]+' · גוררים אותה לאורך הקיר');
     return;
   }
   selected.obj.rotation.y+=Math.PI/4;saveLayout();refreshGuides();updateSelPos();
@@ -7837,7 +7837,7 @@ function endPointer(e,cancelled){
       disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
-        setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב מעביר לקיר הבא · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
+        setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב הופך אותה במקום · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
       else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');

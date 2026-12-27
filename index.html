@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-86">
+<meta name="live-factory-version" content="2026-12-27-pwa-87">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 86</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 87</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6512,7 +6512,7 @@ function buildSink(){
   });
   /* supply pipes below: hot + cold risers with isolation handwheels */
   [[-0.62,M.valveRed],[-0.24,M.blue]].forEach(function(p){
-    cyl(0.028,0.028,0.8,M.stainless,p[0],0.56,-0.27,g,14);       /* riser to handle */
+    cyl(0.028,0.028,0.96,M.stainless,p[0],0.48,-0.27,g,14);      /* riser floor-to-handle, continuous */
     cyl(0.045,0.045,0.05,M.vSteel,p[0],0.34,-0.27,g,6);          /* isolation valve */
     var hw2=new THREE.Mesh(new THREE.TorusGeometry(0.055,0.014,10,24),p[1]);
     hw2.position.set(p[0],0.34,-0.19);hw2.castShadow=true;g.add(hw2);
@@ -6524,11 +6524,13 @@ function buildSink(){
   cyl(0.05,0.05,0.05,M.vDark,-0.43,0.64,0,g,6);
   var trap=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.43,0.48,0),new THREE.Vector3(-0.43,0.3,0.02),
-    new THREE.Vector3(-0.43,0.2,0.12),new THREE.Vector3(-0.43,0.16,0.26),
-    new THREE.Vector3(-0.43,0.12,0.42)]),28,0.034,12),M.stainless);
+    new THREE.Vector3(-0.43,0.2,0.12),new THREE.Vector3(-0.43,0.14,0.3),
+    new THREE.Vector3(-0.43,0.1,0.46),new THREE.Vector3(-0.43,0.1,0.56)]),32,0.034,12),M.stainless);
   trap.castShadow=true;g.add(trap);
-  var drun=cyl(0.038,0.038,0.16,M.stainless,-0.43,0.1,0.46,g,16);drun.rotation.x=Math.PI/2;
-  var dflange=cyl(0.07,0.07,0.03,M.stainless,-0.43,0.1,0.54,g,22);dflange.rotation.x=Math.PI/2;
+  var drun=cyl(0.038,0.038,0.24,M.stainless,-0.43,0.1,0.46,g,16);drun.rotation.x=Math.PI/2; /* overlaps trap, one continuous pipe */
+  var djoint=new THREE.Mesh(new THREE.SphereGeometry(0.04,16,12),M.stainless);
+  djoint.position.set(-0.43,0.1,0.4);djoint.castShadow=true;g.add(djoint);
+  var dflange=cyl(0.07,0.07,0.03,M.stainless,-0.43,0.1,0.57,g,22);dflange.rotation.x=Math.PI/2;
   hitProxy(g,1.9,1.5,0.85,0,0.72,0);
   return g;
 }
@@ -7227,13 +7229,12 @@ function zoomOnSelected(){ /* v77: aim exactly at item centre, clamped so zoom n
   if(!selected)return;
   var ix=selected.obj.position.x,iz=selected.obj.position.z;
   var cy={tray:2.2,channel:0.6,panel:1.1,sink:0.9,cip:1.2,water:1.0}[selected.type]||1.2;
+  /* v87: never rotate the view sideways on select/zoom — keep heading straight */
   if(mode==='walk'){
     var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.max(0.8,Math.hypot(dx,dz));
-    player.yaw=Math.atan2(-dx,-dz);
-    player.pitch=Math.max(-0.38,Math.min(0.38,Math.atan2(cy-1.7,dist)));
+    var wantPitch=Math.max(-0.25,Math.min(0.25,Math.atan2(cy-1.7,dist)));
+    player.pitch+=(wantPitch-player.pitch)*0.35; /* gentle level only, yaw untouched */
   }
-  else if(mode==='top'){topTarget.x=ix;topTarget.z=iz;}
-  else if(isOrbitMode()){orbit.target.set(ix,Math.max(0.6,Math.min(2.2,cy)),iz);}
 }
 function focusSelected(){ /* v81: selecting approaches the item, zoom then works straight on it */
   if(!selected)return;
@@ -7241,17 +7242,16 @@ function focusSelected(){ /* v81: selecting approaches the item, zoom then works
   var ix=selected.obj.position.x,iz=selected.obj.position.z;
   if(mode==='walk'){
     var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.hypot(dx,dz);
-    var want=5.5;
+    var want=7; /* v87 gentle approach, heading stays straight, no FOV jump */
     if(dist>want&&dist>0.01){
       player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,ix-dx/dist*want));
       player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,iz-dz/dist*want));
     }
     zoomOnSelected();
-    if(walkFov>62){walkFov=62;applyCameraFov();}
   }else if(mode==='top'){
-    topTarget.x=ix;topTarget.z=iz;topHeight=Math.min(topHeight,14);
+    topHeight=Math.min(topHeight,16);
   }else if(isOrbitMode()){
-    orbit.dist=Math.min(orbit.dist,14);zoomOnSelected();updateWallVisibility();
+    orbit.dist=Math.min(orbit.dist,16);updateWallVisibility();
   }
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
   saveUiState();

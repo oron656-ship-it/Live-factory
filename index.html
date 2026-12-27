@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-85">
+<meta name="live-factory-version" content="2026-12-27-pwa-86">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 85</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 86</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6482,8 +6482,6 @@ function buildSink(){
   box(1.86,0.035,0.06,M.vSteel,0,TOP+0.21,-0.33,g);
   for(var gi=0;gi<5;gi++)                                        /* drainboard grooves */
     box(0.7,0.008,0.03,M.vDark,0.42,TOP+0.028,-0.18+gi*0.09,g);
-  var sign=textPlane([{t:'כיור עם ברז',s:116,b:1}],0.66,0.17,'#0b6fc4','#ffffff');
-  sign.position.set(0.42,TOP+0.11,-0.305);g.add(sign);
   /* inset basin: rim, walls, floor, strainer */
   box(0.76,0.025,0.05,M.vSteel,-0.43,TOP+0.012,0.235,g);         /* rim frame */
   box(0.76,0.025,0.05,M.vSteel,-0.43,TOP+0.012,-0.235,g);
@@ -6511,8 +6509,6 @@ function buildSink(){
     var cross1=box(0.17,0.028,0.045,M.stainless,h[0],TOP+0.18,-0.27,g);
     var cross2=box(0.045,0.028,0.17,M.stainless,h[0],TOP+0.18,-0.27,g);
     cyl(0.032,0.032,0.035,h[1],h[0],TOP+0.2,-0.27,g,16);        /* hot/cold cap */
-    var lp=textPlane([{t:h[2],s:120,b:1}],0.1,0.07,'#ffffff',h[2]==='חם'?'#c62f2f':'#0b6fc4');
-    lp.position.set(h[0],TOP+0.1,-0.2);lp.rotation.x=-0.5;g.add(lp);
   });
   /* supply pipes below: hot + cold risers with isolation handwheels */
   [[-0.62,M.valveRed],[-0.24,M.blue]].forEach(function(p){
@@ -6523,20 +6519,16 @@ function buildSink(){
     cyl(0.014,0.014,0.08,M.vSteel,p[0],0.34,-0.23,g,10).rotation.x=Math.PI/2;
     cyl(0.06,0.07,0.04,M.stainless,p[0],0.18,-0.27,g,20);        /* floor flange */
   });
-  var inPlate=textPlane([{t:'כניסת מים',s:104,b:1}],0.3,0.1,'#0b6fc4','#ffffff');
-  inPlate.position.set(-0.43,0.24,-0.2);g.add(inPlate);
   /* drain: tailpiece, P-trap, horizontal run forward to the floor channel */
-  cyl(0.035,0.035,0.2,M.vSteel,-0.43,0.56,0,g,16);
+  cyl(0.035,0.035,0.2,M.stainless,-0.43,0.56,0,g,16);
   cyl(0.05,0.05,0.05,M.vDark,-0.43,0.64,0,g,6);
   var trap=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.43,0.48,0),new THREE.Vector3(-0.43,0.3,0.02),
     new THREE.Vector3(-0.43,0.2,0.12),new THREE.Vector3(-0.43,0.16,0.26),
-    new THREE.Vector3(-0.43,0.12,0.42)]),28,0.034,12),M.vSteel);
+    new THREE.Vector3(-0.43,0.12,0.42)]),28,0.034,12),M.stainless);
   trap.castShadow=true;g.add(trap);
   var drun=cyl(0.038,0.038,0.16,M.stainless,-0.43,0.1,0.46,g,16);drun.rotation.x=Math.PI/2;
   var dflange=cyl(0.07,0.07,0.03,M.stainless,-0.43,0.1,0.54,g,22);dflange.rotation.x=Math.PI/2;
-  var drPlate=textPlane([{t:'ניקוז לתעלת רצפה',s:92,b:1}],0.44,0.1,'#5a7a94','#ffffff');
-  drPlate.position.set(-0.43,0.3,0.34);drPlate.rotation.x=-0.35;g.add(drPlate);
   hitProxy(g,1.9,1.5,0.85,0,0.72,0);
   return g;
 }
@@ -6690,9 +6682,9 @@ function buildCIP(){
 /* flush floor drainage channel segment: recessed channel, stainless frame,
    grating cover, chevrons showing the fall toward the outlet end */
 function buildChannel(len){
-  /* v83: one continuous light-gray metal channel, no 1 m modules */
+  /* v86: bright clear light-gray metal, low metalness + emissive so it is never dim */
   var g=new THREE.Group(),L=Math.max(1,Math.min(Math.max(HALL.w,HALL.d),Math.round(len||2)));
-  var light=mat(0xc7ccd1,0.32,0.85), mid=mat(0x9aa3ab,0.4,0.8), dark=mat(0x59636b,0.55,0.65);
+  var light=new THREE.MeshStandardMaterial({color:0xeef2f5,roughness:0.38,metalness:0.22,emissive:0x6b757d,emissiveIntensity:0.42}), mid=new THREE.MeshStandardMaterial({color:0xc9d2d9,roughness:0.42,metalness:0.25,emissive:0x59636b,emissiveIntensity:0.4}), dark=new THREE.MeshStandardMaterial({color:0x8b97a1,roughness:0.5,metalness:0.25,emissive:0x454f57,emissiveIntensity:0.38});
   box(L,0.045,0.34,mid,0,0.022,0,g);
   box(L-0.06,0.05,0.22,dark,0,0.024,0,g);
   [-0.155,0.155].forEach(function(z){box(L,0.055,0.05,light,0,0.028,z,g);});

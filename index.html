@@ -625,6 +625,9 @@
   #cancelTool{display:none;background:linear-gradient(180deg,#8a5a00,#5f3d00);
     border-color:#ffd54a;color:#fff6dd}
   #cancelTool.show{display:block}
+  #cancelToolOut{display:none;position:fixed;z-index:79;left:50%;transform:translateX(-50%);bottom:calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:44px;padding:8px 18px;border-radius:12px;background:linear-gradient(180deg,#8a5a00,#5f3d00);border:1.5px solid #ffd54a;color:#fff6dd;font-size:15px;font-weight:900}
+  #cancelToolOut.show{display:block}
+  #app.rotated #cancelToolOut{bottom:calc(128px + var(--rot-pad))}
   /* portrait phone: toolbar wraps taller, rotate button sits below */
   @media (orientation:portrait) and (max-width:820px){
     #palette{top:calc(122px + env(safe-area-inset-top,0px));
@@ -684,7 +687,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-54">
+<meta name="live-factory-version" content="2026-12-27-pwa-55">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -815,7 +818,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 54</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 55</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -968,6 +971,7 @@
 <div id="errBox" role="alert"></div>
 <button id="rotateBtn" type="button" aria-pressed="false">⟳ סיבוב</button>
 <button id="updateBtn" type="button">סיימתי, אפשר לעדכן</button>
+<button id="cancelToolOut" type="button">ביטול בחירה</button>
 </div>
 
 <script>
@@ -7234,9 +7238,11 @@ function disarm(){
   updateCancelTool();
 }
 function updateCancelTool(){
-  var b=$('cancelTool');if(!b)return;
-  b.classList.toggle('show',!!armedTool);
-  if(armedTool)b.textContent='ביטול בחירה: '+TYPES[armedTool].name;
+  ['cancelTool','cancelToolOut'].forEach(function(id){
+    var b=$(id);if(!b)return;
+    b.classList.toggle('show',!!armedTool);
+    if(armedTool)b.textContent='ביטול בחירה: '+TYPES[armedTool].name;
+  });
 }
 function closePalette(){
   $('palette').classList.remove('open');$('paletteBtn').classList.remove('on');
@@ -7287,11 +7293,11 @@ document.querySelectorAll('.infoBtn').forEach(function(btn){
     $('palInfo').classList.add('show');
   });
 });
-$('cancelTool').addEventListener('click',function(){
+['cancelTool','cancelToolOut'].forEach(function(id){$(id).addEventListener('click',function(){
   if(!armedTool)return;
   disarm();defaultStatus();
   commitHistory('ביטול בחירת כלי ההצבה');
-});
+});});
 $('paletteBtn').addEventListener('click',function(){
   var open=$('palette').classList.toggle('open');
   $('paletteBtn').classList.toggle('on',open);

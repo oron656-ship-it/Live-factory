@@ -694,7 +694,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-67">
+<meta name="live-factory-version" content="2026-12-27-pwa-68">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -825,7 +825,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 67</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 68</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6060,7 +6060,7 @@ var HIDE_ITEM_LABELS=true; /* item signs removed at Oron's decision; he will cho
    Personal components built in the creation environment will use this same
    shape later, so they can enter the factory as themselves, ports included. */
 var PORT_COLORS={electrical:0xf5b301,water:0x1a7fd4,drain:0x5a6b7a};
-var TRAY_H=2.5;   /* v65: cable tray high on the wall (~2.5m, Oron approved), visible and reachable; zero floor footprint */
+var TRAY_H=5.35;   /* v68: cable tray above the windows (glass band ends 4.85m), flush to wall; floor projection marks it */
 var TYPES={
   panel:{name:'לוח חשמל',category:'electrical',foot:0.72,ring:0.85,version:2,ports:[
     {id:'elec-in',type:'electrical',role:'supply-in',pos:[0,0.35,-0.26],dir:[0,0,-1]},
@@ -6087,7 +6087,7 @@ var TYPES={
 };
 var ARM_HINT={
   panel:'נוגעים ברצפה כדי להציב <b>לוח חשמל</b> עומד · הכבלים יוצאים מלמעלה אל תעלת התקרה',
-  tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, גבוה כ־2.5 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
+  tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, מעל החלון, כ־5.35 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
   sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז קדימה אל תעלת הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
@@ -7302,7 +7302,7 @@ function closePalette(){
    without choosing it; choosing a card closes the menu at once. */
 var PAL_INFO={
   panel:'לוח חלוקת חשמל עומד. הכבלים יוצאים ממנו למעלה, אל תעלת הכבלים בתקרה.',
-  tray:'תעלת כבלים גבוה על הקיר (כ־2.5 מ׳), בלי לתפוס מקום ברצפה. נוגעים ברצפה מתחת למקום הרצוי.',
+  tray:'תעלת כבלים על הקיר מעל החלון (כ־5.35 מ׳), בלי לתפוס מקום ברצפה. נוגעים ברצפה מתחת למקום הרצוי.',
   water:'ברז ממונע חשמלית לקו מים — נפתח ונסגר בפקודה, לא ביד.',
   sink:'משטח עבודה עם כיור וברז, חיבור מים וניקוז.',
   cip:'תחנת ניקיון CIP לשטיפת קווים ומכלים בלי לפרק אותם.',

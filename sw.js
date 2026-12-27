@@ -1,4 +1,4 @@
-const CACHE='live-factory-2026-12-27-pwa-96';
+const CACHE='live-factory-2026-12-27-pwa-97';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
 self.addEventListener('install',e=>{
   // Download and WAIT: no skipWaiting here. The new version applies

@@ -88,6 +88,7 @@
   #palette .row{display:flex;gap:7px;margin-top:7px}
   .wideBtn{flex:1;min-height:42px;border-radius:10px;background:#e3eef7;color:#0b3a5c;font-size:13.5px;font-weight:800}
   .wideBtn.danger{background:#fdecec;color:#a11d1d}
+  .wideBtn.on{background:#0b6fc4;color:#fff}
   /* ===== selection menu (rotate/delete live here only) ===== */
   #selMenu{position:fixed;z-index:21;right:8px;left:8px;display:none;padding:8px;
            bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -705,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-96">
+<meta name="live-factory-version" content="2026-12-27-pwa-97">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +838,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 96</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 97</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6078,7 +6079,7 @@ var HIDE_ITEM_LABELS=true; /* item signs removed at Oron's decision; he will cho
    Personal components built in the creation environment will use this same
    shape later, so they can enter the factory as themselves, ports included. */
 var PORT_COLORS={electrical:0xf5b301,water:0x1a7fd4,drain:0x5a6b7a};
-var TRAY_H=5.35;   /* v68: cable tray above the windows (glass band ends 4.85m), flush to wall; floor projection marks it */
+var TRAY_H=5.08;   /* v97: cable tray just above the windows (glass band ends 4.85m), not high above them, flush to wall */
 var TYPES={
   panel:{name:'לוח חשמל',category:'electrical',foot:0.72,ring:0.85,version:2,ports:[
     {id:'elec-in',type:'electrical',role:'supply-in',pos:[0,0.35,-0.26],dir:[0,0,-1]},
@@ -6105,7 +6106,7 @@ var TYPES={
 };
 var ARM_HINT={
   panel:'נוגעים ברצפה כדי להציב <b>לוח חשמל</b> עומד · הכבלים יוצאים מלמעלה אל תעלת התקרה',
-  tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, מעל החלון, כ־5.35 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
+  tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, מעל החלון, כ־5.08 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
   sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז ישר למטה אל הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
@@ -6233,30 +6234,30 @@ function buildPanel(){
 function buildTray(){
   var g=new THREE.Group(),L=3,H=TRAY_H;
   [-0.25,0.25].forEach(function(z){                              /* side rails */
-    box(L,0.12,0.03,M.steel,0,H,z,g);
-    box(L,0.03,0.09,M.steel,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
-    box(L,0.03,0.07,M.steel,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
+    box(L,0.12,0.03,M.galv,0,H,z,g);
+    box(L,0.03,0.09,M.galv,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
+    box(L,0.03,0.07,M.galv,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
   });
   for(var i=0;i<=10;i++)                                         /* rungs */
-    box(0.06,0.03,0.5,M.steel,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
+    box(0.06,0.03,0.5,M.galv,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
   [[-0.13,M.drainDark],[0,M.blue],[0.13,M.yellow]].forEach(function(cab){
     var c=cyl(0.035,0.035,L-0.06,cab[1],0,H-0.005,cab[0],g,12);  /* cables */
     c.rotation.z=Math.PI/2;
   });
   [-1.2,1.2].forEach(function(x){                                /* wall brackets */
-    box(0.07,0.05,0.74,M.darkSteel,x,H-0.1,0,g);                 /* cross bar */
-    box(0.06,0.05,0.55,M.darkSteel,x,H-0.22,-0.42,g);            /* bracket arm to wall */
-    box(0.16,0.5,0.04,M.darkSteel,x,H-0.22,-0.7,g);              /* wall plate */
-    var brace=box(0.04,0.62,0.04,M.steel,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
+    box(0.07,0.05,0.74,M.galvDark,x,H-0.1,0,g);                 /* cross bar */
+    box(0.06,0.05,0.55,M.galvDark,x,H-0.22,-0.42,g);            /* bracket arm to wall */
+    box(0.16,0.5,0.04,M.galvDark,x,H-0.22,-0.7,g);              /* wall plate */
+    var brace=box(0.04,0.62,0.04,M.galv,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
     [-0.16,0.16].forEach(function(dy){                           /* wall bolts */
-      cyl(0.025,0.025,0.04,M.steel,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
+      cyl(0.025,0.025,0.04,M.galv,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
     });
   });
   [-L/2+0.02,L/2-0.02].forEach(function(x){                      /* splice plates */
     [-0.27,0.27].forEach(function(z){
-      box(0.05,0.14,0.02,M.darkSteel,x,H,z,g);
-      cyl(0.018,0.018,0.03,M.steel,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
-      cyl(0.018,0.018,0.03,M.steel,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
+      box(0.05,0.14,0.02,M.galvDark,x,H,z,g);
+      cyl(0.018,0.018,0.03,M.galv,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
+      cyl(0.018,0.018,0.03,M.galv,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
     });
   });
   box(0.2,0.03,0.05,mat(0x1c7a3d,0.5,0.2),-1.2,H-0.13,0.2,g);    /* earth strap */
@@ -6942,7 +6943,7 @@ function select(item){
     ring.visible=true;
     $('selName').textContent=TYPES[item.type].name+(item.locked?' 🔒':'');
     $('lenMinusBtn').style.display=item.type==='channel'?'':'none';$('lenPlusBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').textContent=groupMove?'✓ הזז קבוצה':'הזז קבוצה';
-    $('connectBtn').textContent=connectFrom===item?'בטל חיבור':'🔗 חבר פריט';$('disconnectBtn').style.display=item.groupId?'':'none';$('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
+    $('connectBtn').textContent=connectFrom===item?'בטל חיבור':'🔗 חבר פריט';$('disconnectBtn').style.display=item.groupId?'':'none';$('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';$('lockBtn').classList.toggle('on',!!item.locked);$('lockBtn').setAttribute('aria-pressed',item.locked?'true':'false');
     if(!item.dims)item.dims=computeDims(item.obj);
     updateSelPos();
     $('selMenu').classList.add('open');
@@ -7421,7 +7422,7 @@ function closePalette(){
    without choosing it; choosing a card closes the menu at once. */
 var PAL_INFO={
   panel:'לוח חלוקת חשמל עומד. הכבלים יוצאים ממנו למעלה, אל תעלת הכבלים בתקרה.',
-  tray:'תעלת כבלים על הקיר מעל החלון (כ־5.35 מ׳), בלי לתפוס מקום ברצפה. נוגעים ברצפה מתחת למקום הרצוי.',
+  tray:'תעלת כבלים על הקיר מעל החלון (כ־5.08 מ׳), בלי לתפוס מקום ברצפה. נוגעים ברצפה מתחת למקום הרצוי.',
   water:'ברז ממונע חשמלית לקו מים — נפתח ונסגר בפקודה, לא ביד.',
   sink:'משטח עבודה עם כיור וברז, חיבור מים וניקוז.',
   cip:'תחנת ניקיון CIP לשטיפת קווים ומכלים בלי לפרק אותם.',
@@ -8060,7 +8061,7 @@ function endPointer(e,cancelled){
     if(movedFar){
       saveLayout();updateSelPos();refreshGuides();
       commitHistory(d.group&&d.group.length>1?'הזזת קבוצת פריטים':'הזזת '+TYPES[d.item.type].name);
-    }else if(!d.moved&&!d.item.locked&&d.prevSelected===d.item){
+    }else if(!d.item.locked&&d.prevSelected===d.item){ /* v97: tap locks even if finger moved slightly, as long as item stayed */
       /* v74: a tap on the item locks it; a drag still moves it.
          Unlocking stays only from the item menu. */
       d.item.locked=true;saveLayout();select(d.item);focusSelected();

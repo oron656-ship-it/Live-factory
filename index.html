@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-107">
+<meta name="live-factory-version" content="2026-12-28-pwa-108">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 107</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 108</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7297,6 +7297,29 @@ function focusSelected(){ /* v107: focus from anywhere, in every view */
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
   saveUiState();
 }
+function focusPlacedItem(){ /* v108: a newly placed item is shown from its own side angle, zoomed on it */
+  if(!selected)return;
+  var c=itemFocusCenter(selected),size=itemFocusSize(selected);
+  /* the item's side face points along its local +Z; view it from the
+     hall side of that face so the camera never sits inside a wall */
+  var rot=selected.obj.rotation.y;
+  var dx=Math.sin(rot),dz=Math.cos(rot);
+  if(dx*c.x+dz*c.z>0){dx=-dx;dz=-dz;}
+  if(mode==='walk'){
+    var want=Math.max(3.5,Math.min(7,size*2.2));
+    player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+dx*want));
+    player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+dz*want));
+  }else if(mode==='top'){
+    topHeight=Math.max(8,Math.min(16,size*2.6));
+  }else if(isOrbitMode()){
+    orbit.az=Math.atan2(dx,dz);   /* camera on the item's side face */
+    orbit.pol=1.25;               /* near eye level, horizon straight */
+    orbit.dist=Math.max(8,Math.min(16,size*2.6));
+    updateWallVisibility();
+  }
+  centerSelectedInView();
+  saveUiState();
+}
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
@@ -7463,7 +7486,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-107',
+  window.__lockedSettings={version:'2026-12-28-pwa-108',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
@@ -8144,10 +8167,14 @@ function endPointer(e,cancelled){
       var np=clampToHall(applySnap(p.floor.clone()),TYPES[armedTool].foot);
       var item=addItem(armedTool,np.x,np.z,0);
       disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
+      /* v108: the placed item is selected at once, its menu opens and
+         the camera focuses on it from its side angle, zoomed on it */
+      select(item);focusPlacedItem();
+      $('selMenu').classList.add('open');sheetOpen();
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
         setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב הופך אותה במקום · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
-      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · לעוד אחד בוחרים שוב מההצבה');
+      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> ונבחר — רואים אותו מזווית הצד שלו, התפריט שלו פתוח · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');
     }

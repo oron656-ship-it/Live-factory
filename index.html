@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-79">
+<meta name="live-factory-version" content="2026-12-27-pwa-80">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 79</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 80</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7518,6 +7518,27 @@ $('lenPlusBtn').addEventListener('click',function(){changeChannelLen(1);});
 $('rotBtn').addEventListener('click',function(){
   if(!selected)return;
   if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לסובב');return;}
+  var grp=itemGroup(selected);
+  if(grp.length>1){
+    /* v80: rotating a grouped item rotates the whole group together */
+    if(grp.some(function(o){return o.locked;})){setStatus('🔒 יש פריט נעול בקבוצה — פותחים את המנעול שלו מהתפריט כדי לסובב את הקבוצה');return;}
+    var delta=grp.some(function(o){return o.type==='channel';})?Math.PI/2:Math.PI/4;
+    var cx=0,cz=0;grp.forEach(function(o){cx+=o.obj.position.x;cz+=o.obj.position.z;});cx/=grp.length;cz/=grp.length;
+    var cos=Math.cos(delta),sin=Math.sin(delta);
+    grp.forEach(function(o){var dx=o.obj.position.x-cx,dz=o.obj.position.z-cz;
+      o.obj.position.x=cx+dx*cos+dz*sin;o.obj.position.z=cz-dx*sin+dz*cos;o.obj.rotation.y+=delta;});
+    /* shift whole group back inside hall if needed, keeping relative layout */
+    var minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+    grp.forEach(function(o){var f=TYPES[o.type].foot||0.5;
+      minX=Math.min(minX,o.obj.position.x-f);maxX=Math.max(maxX,o.obj.position.x+f);
+      minZ=Math.min(minZ,o.obj.position.z-f);maxZ=Math.max(maxZ,o.obj.position.z+f);});
+    var shX=minX<-hw?-hw-minX:(maxX>hw?hw-maxX:0),shZ=minZ<-hd?-hd-minZ:(maxZ>hd?hd-maxZ:0);
+    grp.forEach(function(o){o.obj.position.x+=shX;o.obj.position.z+=shZ;});
+    saveLayout();refreshGuides();updateSelPos();
+    commitHistory('סיבוב קבוצה של '+grp.length+' פריטים');
+    setStatus('הקבוצה סובבה יחד — <b>'+grp.length+' פריטים</b>');
+    return;
+  }
   if(selected.type==='tray'){
     /* v67: rotate in place (Oron: it escaped to the far end of the
        next wall). Flip end-to-end, same centre, same wall, still flush. */

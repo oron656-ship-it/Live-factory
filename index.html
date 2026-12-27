@@ -6702,7 +6702,7 @@ function buildChannel(len){
   cyl(0.085,0.085,0.03,dark,L/2-0.16,0.05,0,g,24);
   var sring=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.014,8,28),light);
   sring.position.set(L/2-0.16,0.066,0);sring.rotation.x=Math.PI/2;g.add(sring);
-  hitProxy(g,L,0.2,0.46,0,0.1,0,g);
+  hitProxy(g,L,0.2,0.46,0,0.1,0);
   return g;
 }
 var BUILDERS={panel:buildPanel,tray:buildTray,water:buildWater,sink:buildSink,cip:buildCIP,channel:buildChannel};

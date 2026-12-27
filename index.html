@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-109">
+<meta name="live-factory-version" content="2026-12-28-pwa-110">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 109</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 110</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7280,21 +7280,24 @@ function focusSelected(){ /* v109: tap shows the item's FRONT, never its back; i
   var c=itemFocusCenter(selected),size=itemFocusSize(selected);
   var rot=selected.obj.rotation.y;
   var fx=Math.sin(rot),fz=Math.cos(rot); /* local +Z = front face */
+  /* v110: keep the camera as it is - position, zoom and angle stay.
+     Only centre the item, and only if its back is to the user move
+     the camera to the front side at the same distance. */
   if(mode==='walk'){
-    var want=Math.max(3.5,Math.min(7,size*2.2));
-    player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+fx*want));
-    player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+fz*want));
-  }else if(mode==='top'){
-    topHeight=Math.min(topHeight,Math.max(8,Math.min(16,size*2.6)));
+    var px=player.pos.x-c.x,pz=player.pos.z-c.z;
+    if(px*fx+pz*fz<=0){ /* back to user: same distance, front side */
+      var dist=Math.max(3.5,Math.min(7,Math.hypot(px,pz)||size*2.2));
+      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+fx*dist));
+      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+fz*dist));
+    }
   }else if(isOrbitMode()){
-    orbit.az=Math.atan2(fx,fz); /* camera in front of the item */
-    orbit.pol=1.25;
-    orbit.dist=Math.max(8,Math.min(16,size*2.6));
+    var cx=Math.sin(orbit.az),cz=Math.cos(orbit.az);
+    if(cx*fx+cz*fz<=0)orbit.az=Math.atan2(fx,fz); /* front only, dist/pol kept */
     updateWallVisibility();
   }
   centerSelectedInView();
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
-  saveUiState();
+  /* camera state is not saved over the user's own camera on selection */
 }
 function focusPlacedItem(){ /* v108: a newly placed item is shown from its own side angle, zoomed on it */
   if(!selected)return;
@@ -7485,7 +7488,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-109',
+  window.__lockedSettings={version:'2026-12-28-pwa-110',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);

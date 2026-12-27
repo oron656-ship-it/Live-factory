@@ -688,7 +688,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-56">
+<meta name="live-factory-version" content="2026-12-27-pwa-57">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -819,7 +819,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 56</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 57</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6978,7 +6978,7 @@ function applyState(st){
     select(sel);
     /* select() closes the palette; restore the recorded palette/tool
        exactly, in case a state ever holds both */
-    $('palette').classList.toggle('open',st.paletteOpen);
+    $('palette').classList.toggle('open',st.paletteOpen);if(typeof updateCancelTool==='function')updateCancelTool();
     $('paletteBtn').classList.toggle('on',st.paletteOpen);
     armedTool=st.armedTool;syncArmedButtons();
     $('worldPanel').classList.toggle('open',!!st.worldOpen);
@@ -7239,14 +7239,15 @@ function disarm(){
   updateCancelTool();
 }
 function updateCancelTool(){
+  var palOpen=$('palette').classList.contains('open');
   ['cancelTool','cancelToolOut'].forEach(function(id){
     var b=$(id);if(!b)return;
-    b.classList.toggle('show',!!armedTool);
+    b.classList.toggle('show',!!armedTool&&!(id==='cancelToolOut'&&palOpen));
     if(armedTool)b.textContent='ביטול בחירה: '+TYPES[armedTool].name;
   });
 }
 function closePalette(){
-  $('palette').classList.remove('open');$('paletteBtn').classList.remove('on');
+  $('palette').classList.remove('open');$('paletteBtn').classList.remove('on');updateCancelTool();
   sheetOpen();
 }
 /* v50 placement menu: categories + search filter the real cards;
@@ -7302,7 +7303,7 @@ document.querySelectorAll('.infoBtn').forEach(function(btn){
 $('paletteBtn').addEventListener('click',function(){
   var open=$('palette').classList.toggle('open');
   $('paletteBtn').classList.toggle('on',open);
-  if(open){select(null);palFilter();updateCancelTool();}
+  if(open){select(null);palFilter();}updateCancelTool();
   sheetOpen();defaultStatus();
   commitHistory(open?'פתיחת תפריט ההצבה':'סגירת תפריט ההצבה');
 });
@@ -7631,7 +7632,7 @@ function revertDrag(){
     if(d.prevSelected!==d.item)select(d.prevSelected);
     else{updateSelPos();refreshGuides();}
     if(d.paletteWasOpen&&!$('palette').classList.contains('open')){
-      $('palette').classList.add('open');$('paletteBtn').classList.add('on');
+      $('palette').classList.add('open');$('paletteBtn').classList.add('on');updateCancelTool();
       sheetOpen();defaultStatus();}
   }else if(d.kind==='look'){
     player.yaw=d.yaw0;player.pitch=d.pitch0;

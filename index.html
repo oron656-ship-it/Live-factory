@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-100">
+<meta name="live-factory-version" content="2026-12-27-pwa-101">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -838,7 +838,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 98</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 101</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7346,17 +7346,20 @@ window.addEventListener('pointermove',function(e){
 },{passive:true});
 function joyEnd(e){
   if(joyId===null||e.pointerId!==joyId)return;
-  joyId=null;
-  /* pointercancel with the touch stream still alive: hand over to
-     the touch fallback instead of freezing/resetting mid-pull */
-  if(e.type==='pointercancel'&&joyTouchId!==null)return;
+  /* v101: full release on ANY pointer end. The old pointercancel
+     handover to the touch stream could strand the knob at the side
+     when the matching touchend never arrived (or was stopped by the
+     menu-isolation stopPropagation on #joy). Resetting is always
+     safe: the user simply touches the stick again. */
   joyReset();saveUiState();
 }
-window.addEventListener('pointerup',joyEnd);
-window.addEventListener('pointercancel',joyEnd);
+/* capture phase: run before the menu-isolation stopPropagation on
+   #joy pointerup/touchend, which otherwise swallowed the release
+   when the finger lifted over the joystick itself (stuck knob). */
+window.addEventListener('pointerup',joyEnd,true);
+window.addEventListener('pointercancel',joyEnd,true);
 joy.addEventListener('lostpointercapture',function(e){
-  /* capture dropped while the finger is still down: window-level
-     move/up above keep tracking, so do not freeze or reset here */
+  if(joyId!==null&&e.pointerId===joyId){joyReset();saveUiState();}
 });
 /* touch fallback: if the pointer stream is cancelled by the system,
    the touch stream still delivers move/end for the same finger */
@@ -7375,17 +7378,22 @@ window.addEventListener('touchmove',function(e){
   }
 },{passive:false});
 function joyTouchEnd(e){
-  if(joyTouchId===null)return;
+  if(joyTouchId===null&&joyId===null)return;
+  var mine=false;
   for(var i=0;i<e.changedTouches.length;i++){
-    if(e.changedTouches[i].identifier===joyTouchId){
-      if(joyId===null){joyReset();saveUiState();}
-      else joyTouchId=null;
-    }
+    if(e.changedTouches[i].identifier===joyTouchId)mine=true;
   }
+  /* full release when our finger ends, or when no fingers remain
+     on the screen at all — the knob can never stay stuck aside */
+  if(mine||(e.touches&&e.touches.length===0)){joyReset();saveUiState();}
 }
-window.addEventListener('touchend',joyTouchEnd);
-window.addEventListener('touchcancel',joyTouchEnd);
+window.addEventListener('touchend',joyTouchEnd,true);
+window.addEventListener('touchcancel',joyTouchEnd,true);
 window.addEventListener('blur',function(){if(joyId!==null||joyTouchId!==null)joyReset();});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&(joyId!==null||joyTouchId!==null))joyReset();
+});
+window.addEventListener('pagehide',function(){joyReset();});
 
 /* keyboard (desktop extra) */
 var keys={};

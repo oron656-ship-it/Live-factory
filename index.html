@@ -688,7 +688,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-59">
+<meta name="live-factory-version" content="2026-12-27-pwa-60">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -819,7 +819,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 59</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 60</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6249,6 +6249,7 @@ function buildTray(){
     edge.rotation.x=-Math.PI/2;edge.position.set(e[0],0.025,e[1]);g.add(edge);
   });
   hitProxy(g,L,0.55,0.7,0,H,0);
+  hitProxy(g,L,0.12,0.95,0,0.06,0);   /* floor marking is grabbable: tap/drag the yellow outline to move the ceiling tray */
   return g;
 }
 

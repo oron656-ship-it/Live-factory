@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-77">
+<meta name="live-factory-version" content="2026-12-27-pwa-78">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 77</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 78</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -986,6 +986,8 @@
     <button class="wideBtn" id="lenMinusBtn" type="button" style="display:none">− אורך</button>
     <button class="wideBtn" id="lenPlusBtn" type="button" style="display:none">+ אורך</button>
     <button class="wideBtn" id="groupBtn" type="button" style="display:none">הזז קבוצה</button>
+    <button class="wideBtn" id="connectBtn" type="button">🔗 חבר פריט</button>
+    <button class="wideBtn" id="disconnectBtn" type="button">✂ הפרד פריט</button>
     <button class="wideBtn" id="lockBtn" type="button">🔓 נעילה</button>
     <button class="wideBtn" id="deselBtn" type="button">סיום</button>
   </div>
@@ -6781,6 +6783,8 @@ function channelGroup(start){
       if(a.x1<=b.x2+0.06&&b.x1<=a.x2+0.06&&a.z1<=b.z2+0.06&&b.z1<=a.z2+0.06){seen[o.id]=1;group.push(o);}});}
   return group;
 }
+var connectFrom=null;
+function itemGroup(item){if(!item||!item.groupId)return[item];var g=items.filter(function(o){return o.groupId===item.groupId;});return g.length>1?g:[item];}
 function rebuildChannel(item){
   var old=item.obj;itemsGroup.remove(old);disposeObject(old);
   item.obj=BUILDERS.channel(item.len);item.obj.position.copy(old.position);item.obj.rotation.y=old.rotation.y;
@@ -6797,7 +6801,7 @@ function addItem(type,x,z,rot,skipSave,saved){
   var item={id:nextId++,type:type,obj:obj,
     uid:(saved&&saved.uid)||('fac-'+Date.now().toString(36)+'-'+nextId),
     version:Math.max((saved&&saved.version)||0,TYPES[type].version),
-    locked:!!(saved&&saved.locked),len:len,
+    locked:!!(saved&&saved.locked),len:len,groupId:(saved&&typeof saved.groupId==='string'&&saved.groupId.length<=80)?saved.groupId:null,
     ports:clonePorts(type,(saved&&saved.version>=TYPES[type].version)?saved.ports:null)};
   obj.traverse(function(o){o.userData.itemId=item.id;});
   portMarkers(item);
@@ -6930,7 +6934,7 @@ function select(item){
     ring.visible=true;
     $('selName').textContent=TYPES[item.type].name+(item.locked?' 🔒':'');
     $('lenMinusBtn').style.display=item.type==='channel'?'':'none';$('lenPlusBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').textContent=groupMove?'✓ הזז קבוצה':'הזז קבוצה';
-    $('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
+    $('connectBtn').textContent=connectFrom===item?'בטל חיבור':'🔗 חבר פריט';$('disconnectBtn').style.display=item.groupId?'':'none';$('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
     if(!item.dims)item.dims=computeDims(item.obj);
     updateSelPos();
     $('selMenu').classList.add('open');
@@ -6955,7 +6959,7 @@ function updateSelPos(){
 function saveLayout(){
   try{
     var data={v:4,items:items.map(function(i){return{type:i.type,uid:i.uid,
-      version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,
+      version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,groupId:i.groupId||null,
       x:+i.obj.position.x.toFixed(2),z:+i.obj.position.z.toFixed(2),
       rot:+i.obj.rotation.y.toFixed(3)};})};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -6979,7 +6983,7 @@ function loadLayout(){
 /* ---------- action history: back / undo / redo ---------- */
 function snapshotLayout(){
   return JSON.stringify(items.map(function(i){return{type:i.type,uid:i.uid,
-    version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,
+    version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,groupId:i.groupId||null,
     x:+i.obj.position.x.toFixed(3),z:+i.obj.position.z.toFixed(3),
     rot:+i.obj.rotation.y.toFixed(4)};}));
 }
@@ -7474,6 +7478,22 @@ $('groupBtn').addEventListener('click',function(){
   var n=channelGroup(selected).length;
   setStatus(groupMove?'<b>הזז קבוצה</b> פעיל — גוררים תעלה וכל '+n+' המחוברות זזות יחד':'<b>הזזה רגילה</b> — גוררים תעלה אחת לבד, היא נפרדת מהחיבור');
 });
+$('connectBtn').addEventListener('click',function(){
+  if(!selected)return;
+  if(connectFrom===selected){connectFrom=null;select(selected);setStatus('החיבור בוטל');return;}
+  connectFrom=selected;select(selected);
+  setStatus('<b>חבר פריט</b> — עכשיו נוגעים בפריט השני שרוצים לחבר אליו');
+});
+$('disconnectBtn').addEventListener('click',function(){
+  if(!selected||!selected.groupId)return;
+  var gid=selected.groupId,name=TYPES[selected.type].name;
+  selected.groupId=null;
+  var rest=items.filter(function(o){return o.groupId===gid;});
+  if(rest.length<2)rest.forEach(function(o){o.groupId=null;});
+  connectFrom=null;saveLayout();select(selected);
+  commitHistory('הפרדת '+name+' מהקבוצה');
+  setStatus('<b>'+name+'</b> הופרד מהקבוצה — זז לבד');
+});
 $('lockBtn').addEventListener('click',function(){
   if(!selected)return;
   selected.locked=!selected.locked;   /* v73: lock/unlock only from item menu */
@@ -7686,7 +7706,7 @@ function sanitizeImport(data){
       version:ports?(+s.version||0):0,   /* no valid ports -> library defaults */
       ports:ports,
       x:Math.max(-hw,Math.min(hw,x)),z:Math.max(-hd,Math.min(hd,z)),
-      rot:isFinite(rot)?rot:0,locked:s.locked?1:0});
+      rot:isFinite(rot)?rot:0,locked:s.locked?1:0,len:s.len,groupId:(typeof s.groupId==='string'&&s.groupId.length<=80)?s.groupId:null});
   });
   if(raw.length&&!out.length)
     throw new Error('כל הפריטים בקובץ הם מסוג לא מוכר — לא יובא כלום.');
@@ -7807,7 +7827,7 @@ function revertDrag(){
   if(!drag)return;
   var d=drag;drag=null;
   if(d.kind==='item'){
-    d.item.obj.position.x=d.startX;d.item.obj.position.z=d.startZ;
+    if(d.group)d.group.forEach(function(g){g.item.obj.position.x=g.x;g.item.obj.position.z=g.z;});d.item.obj.position.x=d.startX;d.item.obj.position.z=d.startZ;
     if(d.prevSelected!==d.item)select(d.prevSelected);
     else{updateSelPos();refreshGuides();}
     if(d.paletteWasOpen&&!$('palette').classList.contains('open')){
@@ -7865,12 +7885,20 @@ canvas.addEventListener('pointerdown',function(e){
   if(count===2&&!pinch){revertDrag();startPinch();e.preventDefault();return;}
   if(count>1||gestureLock){e.preventDefault();return;}  /* extra fingers: no drag */
   var p=pick(e);
+  if(p.item&&connectFrom&&p.item!==connectFrom){
+    var a=connectFrom,b=p.item,gid=a.groupId||b.groupId||('grp-'+Date.now().toString(36));
+    if(a.groupId&&b.groupId&&a.groupId!==b.groupId){var old=b.groupId;items.forEach(function(o){if(o.groupId===old)o.groupId=gid;});}
+    a.groupId=gid;b.groupId=gid;connectFrom=null;saveLayout();select(a);
+    commitHistory('חיבור '+TYPES[a.type].name+' ו'+TYPES[b.type].name);
+    setStatus('<b>'+TYPES[a.type].name+'</b> ו<b>'+TYPES[b.type].name+'</b> מחוברים — זזים יחד. <b>הפרד פריט</b> בתפריט מנתק');
+    e.preventDefault();return;
+  }
   if(p.item&&!armedTool){
     var prev=selected,paletteWasOpen=$('palette').classList.contains('open');
     select(p.item);
     drag={kind:'item',id:e.pointerId,x:lp.x,y:lp.y,moved:false,item:p.item,
           prevSelected:prev,paletteWasOpen:paletteWasOpen,
-          startX:p.item.obj.position.x,startZ:p.item.obj.position.z,group:(groupMove&&p.item.type==='channel')?channelGroup(p.item).map(function(o){return{item:o,x:o.obj.position.x,z:o.obj.position.z};}):null,
+          startX:p.item.obj.position.x,startZ:p.item.obj.position.z,group:((p.item.groupId?itemGroup(p.item):(groupMove&&p.item.type==='channel'?channelGroup(p.item):[])).length>1?(p.item.groupId?itemGroup(p.item):channelGroup(p.item)).map(function(o){return{item:o,x:o.obj.position.x,z:o.obj.position.z};}):null),
           off:p.floor?new THREE.Vector3(p.item.obj.position.x-p.floor.x,0,p.item.obj.position.z-p.floor.z)
                       :new THREE.Vector3()};
   }else if(armedTool){
@@ -7917,12 +7945,15 @@ canvas.addEventListener('pointermove',function(e){
         np.x=tpose.x;np.z=tpose.z;drag.item.obj.rotation.y=tpose.rot;
       }
       if(drag.group&&drag.group.length>1){
-        if(drag.group.some(function(g){return g.item.locked;})){setStatus('🔒 אחת התעלות בקבוצה נעולה — פותחים מנעול מהתפריט שלה');drag.x=lp.x;drag.y=lp.y;return;}
+        if(drag.group.some(function(g){return g.item.locked;})){setStatus('🔒 פריט בקבוצה נעול — פותחים מנעול מהתפריט שלו');drag.x=lp.x;drag.y=lp.y;return;}
         var dx=np.x-drag.startX,dz=np.z-drag.startZ;
-        drag.group.forEach(function(g){var h=Math.abs(Math.cos(g.item.obj.rotation.y))>=0.5,l=channelLen(g.item.len);
-          dx=Math.max(-hw+(h?l/2:0.2)-g.x,Math.min(hw-(h?l/2:0.2)-g.x,dx));
-          dz=Math.max(-hd+(h?0.2:l/2)-g.z,Math.min(hd-(h?0.2:l/2)-g.z,dz));});
-        drag.group.forEach(function(g){g.item.obj.position.x=g.x+dx;g.item.obj.position.z=g.z+dz;});
+        drag.group.forEach(function(g){var f=TYPES[g.item.type].foot||0.4;
+          var hx=g.item.type==='channel'?(Math.abs(Math.cos(g.item.obj.rotation.y))>=0.5?channelLen(g.item.len)/2:0.2):f/2;
+          var hz=g.item.type==='channel'?(Math.abs(Math.cos(g.item.obj.rotation.y))>=0.5?0.2:channelLen(g.item.len)/2):f/2;
+          dx=Math.max(-hw+hx-g.x,Math.min(hw-hx-g.x,dx));
+          dz=Math.max(-hd+hz-g.z,Math.min(hd-hz-g.z,dz));});
+        drag.group.forEach(function(g){g.item.obj.position.x=g.x+dx;g.item.obj.position.z=g.z+dz;
+          if(g.item.type==='tray'){var gw=trayWallOf(g.item),gp=trayWallPose(gw,(gw==='n'||gw==='s')?g.item.obj.position.x:g.item.obj.position.z);g.item.obj.position.x=gp.x;g.item.obj.position.z=gp.z;g.item.obj.rotation.y=gp.rot;}});
       }else{drag.item.obj.position.x=np.x;drag.item.obj.position.z=np.z;}
       updateSelPos();refreshGuides();
     }
@@ -7966,7 +7997,7 @@ function endPointer(e,cancelled){
                             d.item.obj.position.z-d.startZ)>0.001;
     if(movedFar){
       saveLayout();updateSelPos();refreshGuides();
-      commitHistory(d.group&&d.group.length>1?'הזזת קבוצת תעלות':'הזזת '+TYPES[d.item.type].name);
+      commitHistory(d.group&&d.group.length>1?'הזזת קבוצת פריטים':'הזזת '+TYPES[d.item.type].name);
     }else if(!d.moved&&!d.item.locked){
       /* v74: a tap on the item locks it; a drag still moves it.
          Unlocking stays only from the item menu. */

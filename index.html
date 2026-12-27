@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-76">
+<meta name="live-factory-version" content="2026-12-27-pwa-77">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 76</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 77</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -985,6 +985,7 @@
     <button class="wideBtn danger" id="delBtn" type="button">🗑 מחיקה</button>
     <button class="wideBtn" id="lenMinusBtn" type="button" style="display:none">− אורך</button>
     <button class="wideBtn" id="lenPlusBtn" type="button" style="display:none">+ אורך</button>
+    <button class="wideBtn" id="groupBtn" type="button" style="display:none">הזז קבוצה</button>
     <button class="wideBtn" id="lockBtn" type="button">🔓 נעילה</button>
     <button class="wideBtn" id="deselBtn" type="button">סיום</button>
   </div>
@@ -6745,13 +6746,13 @@ function trayAlongOf(item,wall){
 }
 /* v75 floor channel: always straight on floor squares, joins neighbour (T) */
 function channelLen(v){return Math.max(1,Math.min(8,Math.round(v==null?2:v)));}
-function channelPose(x,z,rot,len,exclude){
+function channelPose(x,z,rot,len,exclude,free){
   len=channelLen(len);
   var horiz=Math.abs(Math.cos(rot||0))>=Math.abs(Math.sin(rot||0));
   rot=horiz?0:Math.PI/2;
   function snap(v,step){return Math.round(v/step)*step;}
   var cx=horiz?snap(x,0.5):snap(x,1), cz=horiz?snap(z,1):snap(z,0.5);
-  var best=null,bd=0.85;
+  var best=null,bd=free?0:0.85;
   items.forEach(function(o){ if(o===exclude||o.type!=='channel')return;
     var ol=channelLen(o.len),oh=Math.abs(Math.cos(o.obj.rotation.y))>=0.5;
     var ox=o.obj.position.x,oz=o.obj.position.z,cands=[];
@@ -6768,6 +6769,17 @@ function channelPose(x,z,rot,len,exclude){
   var hx=horiz?len/2:0.2,hz=horiz?0.2:len/2;
   cx=Math.max(-hw+hx,Math.min(hw-hx,cx));cz=Math.max(-hd+hz,Math.min(hd-hz,cz));
   return{x:cx,z:cz,rot:rot};
+}
+var groupMove=false;
+function channelGroup(start){
+  var group=[start],seen={};seen[start.id]=1;
+  function bounds(o){var h=Math.abs(Math.cos(o.obj.rotation.y))>=0.5,l=channelLen(o.len);
+    return{x1:o.obj.position.x-(h?l/2:0.2),x2:o.obj.position.x+(h?l/2:0.2),
+           z1:o.obj.position.z-(h?0.2:l/2),z2:o.obj.position.z+(h?0.2:l/2)};}
+  for(var i=0;i<group.length;i++){var a=bounds(group[i]);
+    items.forEach(function(o){if(o.type!=='channel'||seen[o.id])return;var b=bounds(o);
+      if(a.x1<=b.x2+0.06&&b.x1<=a.x2+0.06&&a.z1<=b.z2+0.06&&b.z1<=a.z2+0.06){seen[o.id]=1;group.push(o);}});}
+  return group;
 }
 function rebuildChannel(item){
   var old=item.obj;itemsGroup.remove(old);disposeObject(old);
@@ -6917,7 +6929,7 @@ function select(item){
     ring.position.set(item.obj.position.x,TYPES[item.type].ringY||0.02,item.obj.position.z);
     ring.visible=true;
     $('selName').textContent=TYPES[item.type].name+(item.locked?' 🔒':'');
-    $('lenMinusBtn').style.display=item.type==='channel'?'':'none';$('lenPlusBtn').style.display=item.type==='channel'?'':'none';
+    $('lenMinusBtn').style.display=item.type==='channel'?'':'none';$('lenPlusBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').style.display=item.type==='channel'?'':'none';$('groupBtn').textContent=groupMove?'✓ הזז קבוצה':'הזז קבוצה';
     $('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
     if(!item.dims)item.dims=computeDims(item.obj);
     updateSelPos();
@@ -7212,17 +7224,22 @@ document.querySelectorAll('[data-view]').forEach(function(btn){
     setMode(m);commitHistory('מעבר ל'+VIEW_NAMES[m]);
   });
 });
-function zoomOnSelected(){ /* v76: zoom straight on the item, never up the wall or down to floor */
+function zoomOnSelected(){ /* v77: aim exactly at item centre, clamped so zoom never runs up wall/down floor/side */
   if(!selected)return;
   var ix=selected.obj.position.x,iz=selected.obj.position.z;
-  if(mode==='walk'){player.yaw=Math.atan2(-(ix-player.pos.x),-(iz-player.pos.z));player.pitch=0;}
+  var cy={tray:2.2,channel:0.6,panel:1.1,sink:0.9,cip:1.2,water:1.0}[selected.type]||1.2;
+  if(mode==='walk'){
+    var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.max(0.8,Math.hypot(dx,dz));
+    player.yaw=Math.atan2(-dx,-dz);
+    player.pitch=Math.max(-0.38,Math.min(0.38,Math.atan2(cy-1.7,dist)));
+  }
   else if(mode==='top'){topTarget.x=ix;topTarget.z=iz;}
-  else if(isOrbitMode()){orbit.target.set(ix,1.7,iz);}
+  else if(isOrbitMode()){orbit.target.set(ix,Math.max(0.6,Math.min(2.2,cy)),iz);}
 }
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
-  else{walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,walkFov-dir*6));player.pitch=0;applyCameraFov();} /* v72 level zoom */
+  else{walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,walkFov-dir*6));applyCameraFov();}
   zoomOnSelected();showZoomTag();saveUiState();
 }
 $('zoomIn').addEventListener('click',function(){zoomStep(1);});
@@ -7450,6 +7467,12 @@ $('clearBtn').addEventListener('click',function(){
   items.slice().forEach(function(i){itemsGroup.remove(i.obj);disposeObject(i.obj);});
   items=[];updateCount();saveLayout();commitHistory('פינוי האולם');
   setStatus('האולם פונה. אפשר להתחיל לסדר מחדש מההצבה, או <b>בטל</b> כדי להחזיר הכול.');
+});
+$('groupBtn').addEventListener('click',function(){
+  if(!selected||selected.type!=='channel')return;
+  groupMove=!groupMove;select(selected);
+  var n=channelGroup(selected).length;
+  setStatus(groupMove?'<b>הזז קבוצה</b> פעיל — גוררים תעלה וכל '+n+' המחוברות זזות יחד':'<b>הזזה רגילה</b> — גוררים תעלה אחת לבד, היא נפרדת מהחיבור');
 });
 $('lockBtn').addEventListener('click',function(){
   if(!selected)return;
@@ -7830,7 +7853,6 @@ function pinchMove(){
     var fov=2*Math.atan(tanHalf)*180/Math.PI;
     if(reduced)fov=Math.round(fov/4)*4;     /* stepped, gentle zoom */
     walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,fov));
-    player.pitch=0; /* v72: zoom stays level at eye height, never down to floor */
     applyCameraFov();
   }
   zoomOnSelected();showZoomTag();
@@ -7848,7 +7870,7 @@ canvas.addEventListener('pointerdown',function(e){
     select(p.item);
     drag={kind:'item',id:e.pointerId,x:lp.x,y:lp.y,moved:false,item:p.item,
           prevSelected:prev,paletteWasOpen:paletteWasOpen,
-          startX:p.item.obj.position.x,startZ:p.item.obj.position.z,
+          startX:p.item.obj.position.x,startZ:p.item.obj.position.z,group:(groupMove&&p.item.type==='channel')?channelGroup(p.item).map(function(o){return{item:o,x:o.obj.position.x,z:o.obj.position.z};}):null,
           off:p.floor?new THREE.Vector3(p.item.obj.position.x-p.floor.x,0,p.item.obj.position.z-p.floor.z)
                       :new THREE.Vector3()};
   }else if(armedTool){
@@ -7888,13 +7910,20 @@ canvas.addEventListener('pointermove',function(e){
     if(p.floor){
       var np=clampToHall(applySnap(new THREE.Vector3(p.floor.x+drag.off.x,0,p.floor.z+drag.off.z)),
                          TYPES[drag.item.type].foot);
-      if(drag.item.type==='channel'){var cp3=channelPose(np.x,np.z,drag.item.obj.rotation.y,drag.item.len,drag.item);np.x=cp3.x;np.z=cp3.z;drag.item.obj.rotation.y=cp3.rot;}
+      if(drag.item.type==='channel'){var cp3=channelPose(np.x,np.z,drag.item.obj.rotation.y,drag.item.len,drag.item,true);np.x=cp3.x;np.z=cp3.z;drag.item.obj.rotation.y=cp3.rot;}
       if(drag.item.type==='tray'){
         var tw=trayWallOf(drag.item);
         var tpose=trayWallPose(tw,(tw==='n'||tw==='s')?np.x:np.z);
         np.x=tpose.x;np.z=tpose.z;drag.item.obj.rotation.y=tpose.rot;
       }
-      drag.item.obj.position.x=np.x;drag.item.obj.position.z=np.z;
+      if(drag.group&&drag.group.length>1){
+        if(drag.group.some(function(g){return g.item.locked;})){setStatus('🔒 אחת התעלות בקבוצה נעולה — פותחים מנעול מהתפריט שלה');drag.x=lp.x;drag.y=lp.y;return;}
+        var dx=np.x-drag.startX,dz=np.z-drag.startZ;
+        drag.group.forEach(function(g){var h=Math.abs(Math.cos(g.item.obj.rotation.y))>=0.5,l=channelLen(g.item.len);
+          dx=Math.max(-hw+(h?l/2:0.2)-g.x,Math.min(hw-(h?l/2:0.2)-g.x,dx));
+          dz=Math.max(-hd+(h?0.2:l/2)-g.z,Math.min(hd-(h?0.2:l/2)-g.z,dz));});
+        drag.group.forEach(function(g){g.item.obj.position.x=g.x+dx;g.item.obj.position.z=g.z+dz;});
+      }else{drag.item.obj.position.x=np.x;drag.item.obj.position.z=np.z;}
       updateSelPos();refreshGuides();
     }
   }
@@ -7937,7 +7966,7 @@ function endPointer(e,cancelled){
                             d.item.obj.position.z-d.startZ)>0.001;
     if(movedFar){
       saveLayout();updateSelPos();refreshGuides();
-      commitHistory('הזזת '+TYPES[d.item.type].name);
+      commitHistory(d.group&&d.group.length>1?'הזזת קבוצת תעלות':'הזזת '+TYPES[d.item.type].name);
     }else if(!d.moved&&!d.item.locked){
       /* v74: a tap on the item locks it; a drag still moves it.
          Unlocking stays only from the item menu. */

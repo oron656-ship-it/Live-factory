@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-71">
+<meta name="live-factory-version" content="2026-12-27-pwa-72">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 71</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 72</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7174,7 +7174,7 @@ document.querySelectorAll('[data-view]').forEach(function(btn){
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
-  else walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,walkFov-dir*6)),applyCameraFov();
+  else{walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,walkFov-dir*6));player.pitch=0;applyCameraFov();} /* v72 level zoom */
   showZoomTag();saveUiState();
 }
 $('zoomIn').addEventListener('click',function(){zoomStep(1);});
@@ -7753,12 +7753,14 @@ function pinchMove(){
     var od=pinch.orbit0/ratio;
     if(reduced)od=Math.round(od);           /* stepped, gentle zoom */
     orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,od));
+    if(orbit.target.y<1.7)orbit.target.y=1.7; /* v72: zoom centre at eye height, not floor */
   }else{
     /* walk view: field-of-view zoom only, the eye never leaves the hall */
     var tanHalf=Math.tan(pinch.fov0*Math.PI/360)/ratio;
     var fov=2*Math.atan(tanHalf)*180/Math.PI;
     if(reduced)fov=Math.round(fov/4)*4;     /* stepped, gentle zoom */
     walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,fov));
+    player.pitch=0; /* v72: zoom stays level at eye height, never down to floor */
     applyCameraFov();
   }
   showZoomTag();

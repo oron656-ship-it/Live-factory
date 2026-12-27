@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-102">
+<meta name="live-factory-version" content="2026-12-27-pwa-103">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -838,7 +838,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 102</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 103</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7404,7 +7404,9 @@ window.addEventListener('pagehide',function(){joyReset();});
       floor channel steel grate + dark bed, as approved.
    4. Joystick: full release, knob returns to centre on every touch end.
    5. Menu: collapsed "☰ תפריט", opens on tap, same size/design,
-      hides completely while moving an item. */
+      hides completely while moving an item.
+   6. No gray on screen: scene covers every edge; if gray returns,
+      fix directly (re-sync rotation/resize) without asking. */
 var LOCKED_SETTINGS=[
   {id:'zoom',he:'זום 60% ישר, שתי אצבעות',ok:function(){return DEFAULT_WALK_FOV===90;}},
   {id:'lock',he:'מנעול: נגיעה נועלת, פתיחה מהתפריט',ok:function(){return !!$('lockBtn');}},
@@ -7414,13 +7416,26 @@ var LOCKED_SETTINGS=[
   {id:'joystick',he:'ג׳ויסטיק חוזר למרכז',ok:function(){
      if(joyId===null&&joyTouchId===null)joyReset();
      return joyVec.x===0&&joyVec.y===0;}},
-  {id:'menu',he:'תפריט מכווץ ☰',ok:function(){return !!$('toolbarToggle')&&!!$('toolbar');}}
+  {id:'menu',he:'תפריט מכווץ ☰',ok:function(){return !!$('toolbarToggle')&&!!$('toolbar');}},
+  {id:'noGray',he:'אין אפור במסך',ok:function(){
+     /* scene must cover the whole screen, no gray strip at any edge.
+        If it does not, fix directly: re-sync rotation + resize, recheck. */
+     var covers=function(){
+       var r=$('scene').getBoundingClientRect();
+       return r.left<=1&&r.top<=1&&
+              r.right>=window.innerWidth-1&&r.bottom>=window.innerHeight-1;
+     };
+     if(covers())return true;
+     try{if(typeof syncRotate==='function')syncRotate();}catch(e){}
+     try{if(typeof resize==='function')resize();}catch(e){}
+     return covers();
+   }}
 ];
 function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-27-pwa-102',
+  window.__lockedSettings={version:'2026-12-27-pwa-103',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
@@ -7430,6 +7445,7 @@ function checkLockedSettings(){
   return window.__lockedSettings;
 }
 setTimeout(checkLockedSettings,600);
+window.addEventListener('orientationchange',function(){setTimeout(checkLockedSettings,350);});
 
 /* keyboard (desktop extra) */
 var keys={};

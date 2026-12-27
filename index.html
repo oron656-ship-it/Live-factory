@@ -527,7 +527,18 @@
   /* v64: while dragging any item (incl. cable tray by its floor
      marking) the top toolbar disappears completely so it never hides
      the item; it returns opaque, same size/design, after the drag. */
-  #toolbar.dragging{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+    #toolbar.dragging{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+
+  /* v69: top toolbar shrinks to a small bar (Oron approved); tap
+     "תפריט" to open it at its usual size, tap again to shrink.
+     Open menu is never enlarged. */
+  #toolbarToggle{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:10px;
+    border:2px solid #5b8db4;background:#bcd7ec!important;color:#021827!important;
+    font:inherit;font-size:14px;font-weight:900;cursor:pointer}
+  #toolbar.collapsed{left:auto!important}
+  #app.rotated #toolbar.collapsed{left:auto!important}
+  #toolbar.collapsed .seg,#toolbar.collapsed .navBtns,
+  #toolbar.collapsed #saveState,#toolbar.collapsed .brand small{display:none!important}
 
   /* v46: small camera-align button above the joystick (approved).
      Aligns the camera straight wherever the user walked/turned.
@@ -694,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-68">
+<meta name="live-factory-version" content="2026-12-27-pwa-69">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -824,8 +835,9 @@
 <div id="app">
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
-<header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 68</small></div>
+<header id="toolbar" class="panel collapsed">
+  <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 69</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7278,6 +7290,13 @@ window.addEventListener('blur',function(){if(joyId!==null||joyTouchId!==null)joy
 var keys={};
 window.addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});
 window.addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+
+/* v69: shrink/open top toolbar */
+$('toolbarToggle').addEventListener('click',function(){
+  var tb=$('toolbar'),open=tb.classList.toggle('collapsed')===false;
+  this.setAttribute('aria-expanded',open?'true':'false');
+  this.textContent=open?'✕ סגור':'☰ תפריט';
+});
 
 /* ---------- palette / menu wiring (menu touches never reach the scene) ---------- */
 function disarm(){

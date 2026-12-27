@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-78">
+<meta name="live-factory-version" content="2026-12-27-pwa-79">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 78</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 79</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6784,6 +6784,7 @@ function channelGroup(start){
   return group;
 }
 var connectFrom=null;
+var unlockOnceV79=false;try{unlockOnceV79=!localStorage.getItem('lf-unlock-v79');if(unlockOnceV79)localStorage.setItem('lf-unlock-v79','1');}catch(e){}
 function itemGroup(item){if(!item||!item.groupId)return[item];var g=items.filter(function(o){return o.groupId===item.groupId;});return g.length>1?g:[item];}
 function rebuildChannel(item){
   var old=item.obj;itemsGroup.remove(old);disposeObject(old);
@@ -6801,7 +6802,7 @@ function addItem(type,x,z,rot,skipSave,saved){
   var item={id:nextId++,type:type,obj:obj,
     uid:(saved&&saved.uid)||('fac-'+Date.now().toString(36)+'-'+nextId),
     version:Math.max((saved&&saved.version)||0,TYPES[type].version),
-    locked:!!(saved&&saved.locked),len:len,groupId:(saved&&typeof saved.groupId==='string'&&saved.groupId.length<=80)?saved.groupId:null,
+    locked:unlockOnceV79?false:!!(saved&&saved.locked),len:len,groupId:(saved&&typeof saved.groupId==='string'&&saved.groupId.length<=80)?saved.groupId:null,
     ports:clonePorts(type,(saved&&saved.version>=TYPES[type].version)?saved.ports:null)};
   obj.traverse(function(o){o.userData.itemId=item.id;});
   portMarkers(item);
@@ -7901,7 +7902,7 @@ canvas.addEventListener('pointerdown',function(e){
   if(p.item&&!armedTool){
     var prev=selected,paletteWasOpen=$('palette').classList.contains('open');
     select(p.item);
-    drag={kind:'item',id:e.pointerId,x:lp.x,y:lp.y,moved:false,item:p.item,
+    drag={kind:'item',id:e.pointerId,x:lp.x,y:lp.y,sx:lp.x,sy:lp.y,moved:false,item:p.item,
           prevSelected:prev,paletteWasOpen:paletteWasOpen,
           startX:p.item.obj.position.x,startZ:p.item.obj.position.z,group:((p.item.groupId?itemGroup(p.item):(groupMove&&p.item.type==='channel'?channelGroup(p.item):[])).length>1?(p.item.groupId?itemGroup(p.item):channelGroup(p.item)).map(function(o){return{item:o,x:o.obj.position.x,z:o.obj.position.z};}):null),
           off:p.floor?new THREE.Vector3(p.item.obj.position.x-p.floor.x,0,p.item.obj.position.z-p.floor.z)
@@ -7925,7 +7926,7 @@ canvas.addEventListener('pointermove',function(e){
   if(gestureLock)return;
   if(!drag||e.pointerId!==drag.id)return;
   var lp=localPoint(e),dx=lp.x-drag.x,dy=lp.y-drag.y;
-  if(Math.abs(dx)+Math.abs(dy)>2){drag.moved=true;if(drag.kind==='item')$('toolbar').classList.add('dragging');}
+  if(Math.hypot(lp.x-(drag.sx!=null?drag.sx:drag.x),lp.y-(drag.sy!=null?drag.sy:drag.y))>8){drag.moved=true;if(drag.kind==='item')$('toolbar').classList.add('dragging');}
   if(drag.kind==='look'){
     player.yaw-=dx*0.0042;
     player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch-dy*0.0042));
@@ -7938,7 +7939,7 @@ canvas.addEventListener('pointermove',function(e){
     orbit.pol=Math.max(0.18,Math.min(1.52,orbit.pol-dy*0.0052));
     updateWallVisibility();
   }else if(drag.kind==='item'){
-    if(drag.item.locked){drag.x=lp.x;drag.y=lp.y;return;} /* v73 locked: no move */
+    if(drag.item.locked){if(drag.moved)setStatus('🔒 הפריט נעול — פותחים מנעול מהתפריט שלו כדי להזיז');drag.x=lp.x;drag.y=lp.y;return;} /* v73 locked: no move */
     var p=pick(e);
     if(p.floor){
       var np=clampToHall(applySnap(new THREE.Vector3(p.floor.x+drag.off.x,0,p.floor.z+drag.off.z)),
@@ -8003,7 +8004,7 @@ function endPointer(e,cancelled){
     if(movedFar){
       saveLayout();updateSelPos();refreshGuides();
       commitHistory(d.group&&d.group.length>1?'הזזת קבוצת פריטים':'הזזת '+TYPES[d.item.type].name);
-    }else if(!d.moved&&!d.item.locked){
+    }else if(!d.moved&&!d.item.locked&&d.prevSelected===d.item){
       /* v74: a tap on the item locks it; a drag still moves it.
          Unlocking stays only from the item menu. */
       d.item.locked=true;saveLayout();select(d.item);

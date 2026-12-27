@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-74">
+<meta name="live-factory-version" content="2026-12-27-pwa-75">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 74</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 75</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -983,6 +983,8 @@
     <button class="wideBtn" id="rotBtn" type="button">⟳ סיבוב 45°</button>
     <button class="wideBtn" id="dupBtn" type="button">⧉ שכפול</button>
     <button class="wideBtn danger" id="delBtn" type="button">🗑 מחיקה</button>
+    <button class="wideBtn" id="lenMinusBtn" type="button" style="display:none">− אורך</button>
+    <button class="wideBtn" id="lenPlusBtn" type="button" style="display:none">+ אורך</button>
     <button class="wideBtn" id="lockBtn" type="button">🔓 נעילה</button>
     <button class="wideBtn" id="deselBtn" type="button">סיום</button>
   </div>
@@ -6104,7 +6106,7 @@ var ARM_HINT={
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
   sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז קדימה אל תעלת הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
-  channel:'נוגעים ברצפה כדי להציב <b>מקטע תעלת רצפה</b> · אפשר להציב מקטעים ברצף בקו ישר, החצים לכיוון השיפוע'
+  channel:'נוגעים ברצפה כדי להציב <b>תעלת רצפה ישרה</b> על קווי הריבועים · ליד תעלה קיימת היא מתחברת אליה, גם בצורת T · אורך משנים מהתפריט שלה'
 };
 function clonePorts(type,saved){
   var defs=(saved&&saved.length)?saved:TYPES[type].ports;
@@ -6684,28 +6686,28 @@ function buildCIP(){
 
 /* flush floor drainage channel segment: recessed channel, stainless frame,
    grating cover, chevrons showing the fall toward the outlet end */
-function buildChannel(){
-  var g=new THREE.Group(),L=2;
+function buildChannel(len){
+  var g=new THREE.Group(),L=len||2;
   box(L,0.045,0.34,M.drainDark,0,0.022,0,g);                     /* recess */
   box(L-0.08,0.05,0.22,mat(0x16222e,0.75,0.4),0,0.024,0,g);      /* channel bed */
   [-0.155,0.155].forEach(function(z){                            /* frame rails */
     box(L,0.055,0.05,M.steel,0,0.028,z,g);});
   [-L/2+0.025,L/2-0.025].forEach(function(x){                    /* end frames */
     box(0.05,0.055,0.34,M.steel,x,0.028,0,g);});
-  for(var i=0;i<17;i++)                                          /* grating bars */
-    box(0.045,0.032,0.27,M.steel,-L/2+0.09+i*(L-0.18)/16,0.045,0,g);
+  for(var i=0;i<Math.max(5,Math.round(L*8)+1);i++)                                          /* grating bars */
+    box(0.045,0.032,0.27,M.steel,-L/2+0.09+i*(L-0.18)/Math.max(4,Math.round(L*8)),0.045,0,g);
   [-0.07,0.07].forEach(function(z)                               /* grating runners */
     {box(L-0.1,0.02,0.03,M.darkSteel,0,0.038,z,g);});
-  [-0.55,0,0.55].forEach(function(x){                            /* fall chevrons */
+  [-L/4,0,L/4].forEach(function(x){                            /* fall chevrons */
     [-1,1].forEach(function(s){
       var ch=box(0.16,0.012,0.045,M.blue,x,0.068,s*0.055,g);
       ch.rotation.y=s*0.62;ch.castShadow=false;
     });
   });
-  cyl(0.085,0.085,0.03,mat(0x0e1822,0.8,0.3),0.86,0.05,0,g,24);  /* outlet sump */
+  cyl(0.085,0.085,0.03,mat(0x0e1822,0.8,0.3),L/2-0.14,0.05,0,g,24);  /* outlet sump */
   var sring=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.014,8,28),M.steel);
-  sring.position.set(0.86,0.066,0);sring.rotation.x=Math.PI/2;g.add(sring);
-  [-0.86,0.86].forEach(function(x)                               /* lifting slots */
+  sring.position.set(L/2-0.14,0.066,0);sring.rotation.x=Math.PI/2;g.add(sring);
+  [-L/2+0.14,L/2-0.14].forEach(function(x)                               /* lifting slots */
     {box(0.14,0.014,0.035,M.drainDark,x,0.066,0,g);});
   hitProxy(g,L,0.2,0.46,0,0.1,0);
   return g;
@@ -6741,14 +6743,49 @@ function trayWallOf(item){
 function trayAlongOf(item,wall){
   return (wall==='n'||wall==='s')?item.obj.position.x:item.obj.position.z;
 }
+/* v75 floor channel: always straight on floor squares, joins neighbour (T) */
+function channelLen(v){return Math.max(1,Math.min(8,Math.round(v==null?2:v)));}
+function channelPose(x,z,rot,len,exclude){
+  len=channelLen(len);
+  var horiz=Math.abs(Math.cos(rot||0))>=Math.abs(Math.sin(rot||0));
+  rot=horiz?0:Math.PI/2;
+  function snap(v,step){return Math.round(v/step)*step;}
+  var cx=horiz?snap(x,0.5):snap(x,1), cz=horiz?snap(z,1):snap(z,0.5);
+  var best=null,bd=0.85;
+  items.forEach(function(o){ if(o===exclude||o.type!=='channel')return;
+    var ol=channelLen(o.len),oh=Math.abs(Math.cos(o.obj.rotation.y))>=0.5;
+    var ox=o.obj.position.x,oz=o.obj.position.z,cands=[];
+    if(oh===horiz){ /* end to end, same line */
+      if(horiz)cands.push([ox+(ol+len)/2,oz],[ox-(ol+len)/2,oz]);
+      else cands.push([ox,oz+(ol+len)/2],[ox,oz-(ol+len)/2]);
+    }else{ /* T: stem end touches the other channel line */
+      if(horiz)cands.push([ox+len/2,oz],[ox-len/2,oz],[ox+len/2,oz+ol/2],[ox-len/2,oz+ol/2],[ox+len/2,oz-ol/2],[ox-len/2,oz-ol/2]);
+      else cands.push([ox,oz+len/2],[ox,oz-len/2],[ox+ol/2,oz+len/2],[ox-ol/2,oz+len/2],[ox+ol/2,oz-len/2],[ox-ol/2,oz-len/2]);
+    }
+    cands.forEach(function(c){var d=Math.hypot(c[0]-x,c[1]-z);if(d<bd){bd=d;best=c;}});
+  });
+  if(best){cx=best[0];cz=best[1];}
+  var hx=horiz?len/2:0.2,hz=horiz?0.2:len/2;
+  cx=Math.max(-hw+hx,Math.min(hw-hx,cx));cz=Math.max(-hd+hz,Math.min(hd-hz,cz));
+  return{x:cx,z:cz,rot:rot};
+}
+function rebuildChannel(item){
+  var old=item.obj;itemsGroup.remove(old);disposeObject(old);
+  item.obj=BUILDERS.channel(item.len);item.obj.position.copy(old.position);item.obj.rotation.y=old.rotation.y;
+  item.obj.traverse(function(o){o.userData.itemId=item.id;});
+  item.ports.forEach(function(pt){if(pt.id==='drain-in')pt.pos[0]=-item.len/2+0.05;if(pt.id==='drain-out')pt.pos[0]=item.len/2-0.05;});
+  portMarkers(item);itemsGroup.add(item.obj);item.dims=null;
+}
 function addItem(type,x,z,rot,skipSave,saved){
   if(type==='tray'){var tp=nearestTrayPose(x,z);x=tp.x;z=tp.z;rot=tp.rot;}
-  var obj=BUILDERS[type]();
+  var len=type==='channel'?channelLen(saved&&saved.len):undefined;
+  if(type==='channel'){var cp=channelPose(x,z,rot,len,null);x=cp.x;z=cp.z;rot=cp.rot;}
+  var obj=BUILDERS[type](len);
   obj.position.set(x,0,z);obj.rotation.y=rot||0;
   var item={id:nextId++,type:type,obj:obj,
     uid:(saved&&saved.uid)||('fac-'+Date.now().toString(36)+'-'+nextId),
     version:Math.max((saved&&saved.version)||0,TYPES[type].version),
-    locked:!!(saved&&saved.locked),
+    locked:!!(saved&&saved.locked),len:len,
     ports:clonePorts(type,(saved&&saved.version>=TYPES[type].version)?saved.ports:null)};
   obj.traverse(function(o){o.userData.itemId=item.id;});
   portMarkers(item);
@@ -6880,6 +6917,7 @@ function select(item){
     ring.position.set(item.obj.position.x,TYPES[item.type].ringY||0.02,item.obj.position.z);
     ring.visible=true;
     $('selName').textContent=TYPES[item.type].name+(item.locked?' 🔒':'');
+    $('lenMinusBtn').style.display=item.type==='channel'?'':'none';$('lenPlusBtn').style.display=item.type==='channel'?'':'none';
     $('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
     if(!item.dims)item.dims=computeDims(item.obj);
     updateSelPos();
@@ -6905,7 +6943,7 @@ function updateSelPos(){
 function saveLayout(){
   try{
     var data={v:4,items:items.map(function(i){return{type:i.type,uid:i.uid,
-      version:i.version,ports:i.ports,locked:i.locked?1:0,
+      version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,
       x:+i.obj.position.x.toFixed(2),z:+i.obj.position.z.toFixed(2),
       rot:+i.obj.rotation.y.toFixed(3)};})};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -6929,7 +6967,7 @@ function loadLayout(){
 /* ---------- action history: back / undo / redo ---------- */
 function snapshotLayout(){
   return JSON.stringify(items.map(function(i){return{type:i.type,uid:i.uid,
-    version:i.version,ports:i.ports,locked:i.locked?1:0,
+    version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,
     x:+i.obj.position.x.toFixed(3),z:+i.obj.position.z.toFixed(3),
     rot:+i.obj.rotation.y.toFixed(4)};}));
 }
@@ -7414,6 +7452,18 @@ $('lockBtn').addEventListener('click',function(){
   setStatus(selected.locked?'<b>'+TYPES[selected.type].name+'</b> 🔒 נעול — לא יזוז בטעות. פתיחה רק מהתפריט הזה'
     :'<b>'+TYPES[selected.type].name+'</b> 🔓 פתוח — אפשר להזיז אותו');
 });
+function changeChannelLen(d){
+  if(!selected||selected.type!=='channel')return;
+  if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לשנות אורך');return;}
+  var nl=channelLen((selected.len||2)+d);if(nl===selected.len)return;
+  selected.len=nl;rebuildChannel(selected);
+  var cp=channelPose(selected.obj.position.x,selected.obj.position.z,selected.obj.rotation.y,nl,selected);
+  selected.obj.position.x=cp.x;selected.obj.position.z=cp.z;selected.obj.rotation.y=cp.rot;
+  saveLayout();select(selected);commitHistory('שינוי אורך תעלת רצפה ל־'+nl+' מ׳');
+  setStatus('<b>תעלת רצפה</b> באורך <b>'+nl+' מ׳</b>, ישרה על קווי הרצפה');
+}
+$('lenMinusBtn').addEventListener('click',function(){changeChannelLen(-1);});
+$('lenPlusBtn').addEventListener('click',function(){changeChannelLen(1);});
 $('rotBtn').addEventListener('click',function(){
   if(!selected)return;
   if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לסובב');return;}
@@ -7427,14 +7477,14 @@ $('rotBtn').addEventListener('click',function(){
     setStatus('<b>תעלת כבלים</b> סובבה במקום ונשארה צמודה ל'+TRAY_WALL_NAMES[cur]+' · גוררים אותה לאורך הקיר');
     return;
   }
-  selected.obj.rotation.y+=Math.PI/4;saveLayout();refreshGuides();updateSelPos();
+  if(selected.type==='channel'){var cp2=channelPose(selected.obj.position.x,selected.obj.position.z,selected.obj.rotation.y+Math.PI/2,selected.len,selected);selected.obj.position.x=cp2.x;selected.obj.position.z=cp2.z;selected.obj.rotation.y=cp2.rot;}else selected.obj.rotation.y+=Math.PI/4;saveLayout();refreshGuides();updateSelPos();
   commitHistory('סיבוב '+TYPES[selected.type].name);
   setStatus('<b>'+TYPES[selected.type].name+'</b> סובב ל־'+
     Math.round(((selected.obj.rotation.y*180/Math.PI)%360+360)%360)+'°');
 });
 $('dupBtn').addEventListener('click',function(){
   if(!selected)return;var p=selected.obj.position;
-  var step=selected.type==='tray'?3.02:(selected.type==='channel'?2.02:0);
+  var step=selected.type==='tray'?3.02:(selected.type==='channel'?(selected.len||2)+0.02:0);
   var rot=selected.obj.rotation.y;
   var np=step?clampToHall(new THREE.Vector3(
       p.x+Math.cos(rot)*step,0,p.z-Math.sin(rot)*step),TYPES[selected.type].foot)
@@ -7445,7 +7495,7 @@ $('dupBtn').addEventListener('click',function(){
     var na=da+3.02;if(na>dmax)na=da-3.02;
     var dpose=trayWallPose(dw,na);np.x=dpose.x;np.z=dpose.z;
   }
-  var copy=addItem(selected.type,np.x,np.z,selected.obj.rotation.y);
+  var copy=addItem(selected.type,np.x,np.z,selected.obj.rotation.y,false,selected.type==='channel'?{len:selected.len}:null);
   select(copy);commitHistory('שכפול '+TYPES[copy.type].name);setStatus('שוכפל <b>'+TYPES[copy.type].name+'</b> — גוררים אותו למקום הרצוי');
 });
 $('delBtn').addEventListener('click',function(){
@@ -7831,6 +7881,7 @@ canvas.addEventListener('pointermove',function(e){
     if(p.floor){
       var np=clampToHall(applySnap(new THREE.Vector3(p.floor.x+drag.off.x,0,p.floor.z+drag.off.z)),
                          TYPES[drag.item.type].foot);
+      if(drag.item.type==='channel'){var cp3=channelPose(np.x,np.z,drag.item.obj.rotation.y,drag.item.len,drag.item);np.x=cp3.x;np.z=cp3.z;drag.item.obj.rotation.y=cp3.rot;}
       if(drag.item.type==='tray'){
         var tw=trayWallOf(drag.item);
         var tpose=trayWallPose(tw,(tw==='n'||tw==='s')?np.x:np.z);

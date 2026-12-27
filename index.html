@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-94">
+<meta name="live-factory-version" content="2026-12-27-pwa-95">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 94</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 95</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6239,30 +6239,30 @@ function buildPanel(){
 function buildTray(){
   var g=new THREE.Group(),L=3,H=TRAY_H;
   [-0.25,0.25].forEach(function(z){                              /* side rails */
-    box(L,0.12,0.03,M.galv,0,H,z,g);
-    box(L,0.03,0.09,M.galv,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
-    box(L,0.03,0.07,M.galv,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
+    box(L,0.12,0.03,M.steel,0,H,z,g);
+    box(L,0.03,0.09,M.steel,0,H-0.06,z-Math.sign(z)*0.03,g);     /* bottom flange */
+    box(L,0.03,0.07,M.steel,0,H+0.06,z-Math.sign(z)*0.02,g);     /* top flange */
   });
   for(var i=0;i<=10;i++)                                         /* rungs */
-    box(0.06,0.03,0.5,M.galv,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
+    box(0.06,0.03,0.5,M.steel,-L/2+0.15+i*(L-0.3)/10,H-0.045,0,g);
   [[-0.13,M.drainDark],[0,M.blue],[0.13,M.yellow]].forEach(function(cab){
     var c=cyl(0.035,0.035,L-0.06,cab[1],0,H-0.005,cab[0],g,12);  /* cables */
     c.rotation.z=Math.PI/2;
   });
   [-1.2,1.2].forEach(function(x){                                /* wall brackets */
-    box(0.07,0.05,0.74,M.galvDark,x,H-0.1,0,g);                 /* cross bar */
-    box(0.06,0.05,0.55,M.galvDark,x,H-0.22,-0.42,g);            /* bracket arm to wall */
-    box(0.16,0.5,0.04,M.galvDark,x,H-0.22,-0.7,g);              /* wall plate */
-    var brace=box(0.04,0.62,0.04,M.galv,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
+    box(0.07,0.05,0.74,M.darkSteel,x,H-0.1,0,g);                 /* cross bar */
+    box(0.06,0.05,0.55,M.darkSteel,x,H-0.22,-0.42,g);            /* bracket arm to wall */
+    box(0.16,0.5,0.04,M.darkSteel,x,H-0.22,-0.7,g);              /* wall plate */
+    var brace=box(0.04,0.62,0.04,M.steel,x,H-0.42,-0.5,g);brace.rotation.x=0.7; /* diagonal brace */
     [-0.16,0.16].forEach(function(dy){                           /* wall bolts */
-      cyl(0.025,0.025,0.04,M.galv,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
+      cyl(0.025,0.025,0.04,M.steel,x,H-0.22+dy,-0.68,g,6).rotation.x=Math.PI/2;
     });
   });
   [-L/2+0.02,L/2-0.02].forEach(function(x){                      /* splice plates */
     [-0.27,0.27].forEach(function(z){
-      box(0.05,0.14,0.02,M.galvDark,x,H,z,g);
-      cyl(0.018,0.018,0.03,M.galv,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
-      cyl(0.018,0.018,0.03,M.galv,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
+      box(0.05,0.14,0.02,M.darkSteel,x,H,z,g);
+      cyl(0.018,0.018,0.03,M.steel,x,H+0.03,z,g,8).rotation.x=Math.PI/2;
+      cyl(0.018,0.018,0.03,M.steel,x,H-0.03,z,g,8).rotation.x=Math.PI/2;
     });
   });
   box(0.2,0.03,0.05,mat(0x1c7a3d,0.5,0.2),-1.2,H-0.13,0.2,g);    /* earth strap */

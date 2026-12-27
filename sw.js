@@ -1,4 +1,4 @@
-const CACHE='live-factory-2026-12-28-pwa-106';
+const CACHE='live-factory-2026-12-28-pwa-107';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
 self.addEventListener('install',e=>{
   // Download and WAIT: no skipWaiting here. The new version applies
@@ -8,7 +8,7 @@ self.addEventListener('install',e=>{
   // "new" version would still show the old version stamp. Individual
   // puts: one failed icon must not fail the whole install.
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(u=>
-    fetch(u+(u.indexOf('?')<0?'?v=106':''),{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})
+    fetch(u+(u.indexOf('?')<0?'?v=107':''),{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})
   ))));
 });
 self.addEventListener('message',e=>{

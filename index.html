@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-106">
+<meta name="live-factory-version" content="2026-12-28-pwa-107">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 106</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 107</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7229,6 +7229,7 @@ function setMode(m){
   }
   applyCameraFov();
   updateWallVisibility();
+  if(selected)centerSelectedInView(); /* v107: switching view keeps item centred */
   defaultStatus();updateNavBtns();saveUiState();
 }
 document.querySelectorAll('[data-view]').forEach(function(btn){
@@ -7244,34 +7245,55 @@ document.querySelectorAll('[data-view]').forEach(function(btn){
     setMode(m);commitHistory('מעבר ל'+VIEW_NAMES[m]);
   });
 });
-function zoomOnSelected(){ /* v77: aim exactly at item centre, clamped so zoom never runs up wall/down floor/side */
-  if(!selected)return;
-  var ix=selected.obj.position.x,iz=selected.obj.position.z;
-  var cy={tray:2.2,channel:0.6,panel:1.1,sink:0.9,cip:1.2,water:1.0}[selected.type]||1.2;
-  /* v87: never rotate the view sideways on select/zoom — keep heading straight */
-  if(mode==='walk'){
-    var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.max(0.8,Math.hypot(dx,dz));
-    var wantPitch=Math.max(-0.25,Math.min(0.25,Math.atan2(cy-1.7,dist)));
-    player.pitch+=(wantPitch-player.pitch)*0.35; /* gentle level only, yaw untouched */
-  }
+function itemFocusCenter(item){ /* v107: real centre of the selected item */
+  var cy={tray:TRAY_H,channel:0.08,panel:1.45,sink:0.75,cip:1.15,water:1.05}[item.type];
+  if(cy==null)cy=item.dims?item.dims.h/2:1.2;
+  return{x:item.obj.position.x,y:cy,z:item.obj.position.z};
 }
-function focusSelected(){ /* v81: selecting approaches the item, zoom then works straight on it */
-  if(!selected)return;
-  zoomOnSelected();
-  var ix=selected.obj.position.x,iz=selected.obj.position.z;
+function itemFocusSize(item){
+  if(item.type==='channel')return channelLen(item.len);
+  if(item.type==='tray')return 3;
+  var d=item.dims||computeDims(item.obj);
+  return Math.max(d.w,d.d,d.h,0.8);
+}
+function centerSelectedInView(){ /* v107: item centre = screen centre, every view */
+  if(!selected)return false;
+  var c=itemFocusCenter(selected);
   if(mode==='walk'){
-    var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.hypot(dx,dz);
-    var want=7; /* v87 gentle approach, heading stays straight, no FOV jump */
-    if(dist>want&&dist>0.01){
-      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,ix-dx/dist*want));
-      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,iz-dz/dist*want));
-    }
-    zoomOnSelected();
+    var dx=c.x-player.pos.x,dz=c.z-player.pos.z;
+    var dist=Math.max(0.35,Math.hypot(dx,dz));
+    player.yaw=Math.atan2(-dx,-dz); /* forward is (-sin yaw,-cos yaw) */
+    player.pitch=Math.max(-1.1,Math.min(1.1,Math.atan2(c.y-player.pos.y,dist)));
   }else if(mode==='top'){
-    topHeight=Math.min(topHeight,16);
+    topTarget.set(c.x,0,c.z);
   }else if(isOrbitMode()){
-    orbit.dist=Math.min(orbit.dist,16);updateWallVisibility();
+    orbit.target.set(c.x,c.y,c.z);
+    updateWallVisibility();
   }
+  return true;
+}
+function zoomOnSelected(){ /* v107: pinch/buttons zoom on the item, not hall/screen centre */
+  centerSelectedInView();
+}
+function focusSelected(){ /* v107: focus from anywhere, in every view */
+  if(!selected)return;
+  var c=itemFocusCenter(selected),size=itemFocusSize(selected);
+  if(mode==='walk'){
+    var dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz);
+    var want=Math.max(3.5,Math.min(7,size*2.2));
+    if(dist>want||dist<Math.min(3,want)){
+      var ux,uz;
+      if(dist>0.01){ux=dx/dist;uz=dz/dist;}
+      else{ux=-Math.sin(player.yaw);uz=-Math.cos(player.yaw);}
+      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x-ux*want));
+      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z-uz*want));
+    }
+  }else if(mode==='top'){
+    topHeight=Math.min(topHeight,Math.max(8,Math.min(16,size*2.6)));
+  }else if(isOrbitMode()){
+    orbit.dist=Math.min(orbit.dist,Math.max(8,Math.min(16,size*2.6)));
+  }
+  centerSelectedInView();
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
   saveUiState();
 }
@@ -7441,7 +7463,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-106',
+  window.__lockedSettings={version:'2026-12-28-pwa-107',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
@@ -8002,7 +8024,7 @@ function pinchMove(){
     var od=pinch.orbit0/ratio;
     if(reduced)od=Math.round(od);           /* stepped, gentle zoom */
     orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,od));
-    if(orbit.target.y<1.7)orbit.target.y=1.7; /* v72: zoom centre at eye height, not floor */
+    /* v107: target stays on selected item centre (tray 5.08m, channel floor) */
   }else{
     /* walk view: field-of-view zoom only, the eye never leaves the hall */
     var tanHalf=Math.tan(pinch.fov0*Math.PI/360)/ratio;

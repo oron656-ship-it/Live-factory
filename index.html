@@ -694,7 +694,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-65">
+<meta name="live-factory-version" content="2026-12-27-pwa-66">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -825,7 +825,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 65</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 66</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6085,7 +6085,7 @@ var TYPES={
 };
 var ARM_HINT={
   panel:'נוגעים ברצפה כדי להציב <b>לוח חשמל</b> עומד · הכבלים יוצאים מלמעלה אל תעלת התקרה',
-  tray:'כל תעלה <b>3 מ׳</b> גבוה על הקיר. נוגעים ברצפה מתחת למקום הרצוי — <b>סימון צהוב ברצפה מראה בדיוק איפה התעלה</b>',
+  tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, גבוה כ־2.5 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
   sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז קדימה אל תעלת הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
@@ -6703,7 +6703,32 @@ function clampToHall(p,foot){
   p.x=Math.max(-hw+foot,Math.min(hw-foot,p.x));
   p.z=Math.max(-hd+foot,Math.min(hd-foot,p.z));return p;
 }
+/* v66: cable tray is wall-mounted (Oron's choice): it always sits flush
+   against a wall, slides only along that wall, and rotating it moves it
+   to the next wall. Wall plate is at local z=-0.72, tray is 3m long. */
+var TRAY_WALL_OFF=0.72,TRAY_HALF=1.5;
+var TRAY_WALL_NAMES={n:'הקיר הצפוני',s:'הקיר הדרומי',e:'הקיר המזרחי',w:'הקיר המערבי'};
+function trayWallPose(wall,along){
+  if(wall==='n')return{x:Math.max(-hw+TRAY_HALF,Math.min(hw-TRAY_HALF,along)),z:-hd+TRAY_WALL_OFF,rot:0,wall:wall};
+  if(wall==='s')return{x:Math.max(-hw+TRAY_HALF,Math.min(hw-TRAY_HALF,along)),z:hd-TRAY_WALL_OFF,rot:Math.PI,wall:wall};
+  if(wall==='e')return{x:hw-TRAY_WALL_OFF,z:Math.max(-hd+TRAY_HALF,Math.min(hd-TRAY_HALF,along)),rot:-Math.PI/2,wall:wall};
+  return{x:-hw+TRAY_WALL_OFF,z:Math.max(-hd+TRAY_HALF,Math.min(hd-TRAY_HALF,along)),rot:Math.PI/2,wall:'w'};
+}
+function nearestTrayPose(x,z){
+  var d=[['n',z+hd,x],['s',hd-z,x],['w',x+hw,z],['e',hw-x,z]];
+  d.sort(function(a,b){return a[1]-b[1];});
+  return trayWallPose(d[0][0],d[0][2]);
+}
+function trayWallOf(item){
+  var r=item.obj.rotation.y,p=item.obj.position;
+  if(Math.abs(Math.cos(r))>0.5)return p.z<0?'n':'s';
+  return p.x>0?'e':'w';
+}
+function trayAlongOf(item,wall){
+  return (wall==='n'||wall==='s')?item.obj.position.x:item.obj.position.z;
+}
 function addItem(type,x,z,rot,skipSave,saved){
+  if(type==='tray'){var tp=nearestTrayPose(x,z);x=tp.x;z=tp.z;rot=tp.rot;}
   var obj=BUILDERS[type]();
   obj.position.set(x,0,z);obj.rotation.y=rot||0;
   var item={id:nextId++,type:type,obj:obj,
@@ -7357,6 +7382,17 @@ $('clearBtn').addEventListener('click',function(){
 });
 $('rotBtn').addEventListener('click',function(){
   if(!selected)return;
+  if(selected.type==='tray'){
+    var cur=trayWallOf(selected),along=trayAlongOf(selected,cur);
+    var next={n:'w',w:'s',s:'e',e:'n'}[cur];
+    var pose=trayWallPose(next,along);
+    selected.obj.position.x=pose.x;selected.obj.position.z=pose.z;
+    selected.obj.rotation.y=pose.rot;
+    saveLayout();refreshGuides();updateSelPos();
+    commitHistory('סיבוב תעלת כבלים ל'+TRAY_WALL_NAMES[next]);
+    setStatus('<b>תעלת כבלים</b> סובבה ונצמדה ל'+TRAY_WALL_NAMES[next]+' · גוררים אותה לאורך הקיר');
+    return;
+  }
   selected.obj.rotation.y+=Math.PI/4;saveLayout();refreshGuides();updateSelPos();
   commitHistory('סיבוב '+TYPES[selected.type].name);
   setStatus('<b>'+TYPES[selected.type].name+'</b> סובב ל־'+
@@ -7369,6 +7405,12 @@ $('dupBtn').addEventListener('click',function(){
   var np=step?clampToHall(new THREE.Vector3(
       p.x+Math.cos(rot)*step,0,p.z-Math.sin(rot)*step),TYPES[selected.type].foot)
     :clampToHall(applySnap(new THREE.Vector3(p.x+1.1,0,p.z+0.6)),TYPES[selected.type].foot);
+  if(selected.type==='tray'){
+    var dw=trayWallOf(selected),da=trayAlongOf(selected,dw);
+    var dmax=(dw==='n'||dw==='s')?hw-TRAY_HALF:hd-TRAY_HALF;
+    var na=da+3.02;if(na>dmax)na=da-3.02;
+    var dpose=trayWallPose(dw,na);np.x=dpose.x;np.z=dpose.z;
+  }
   var copy=addItem(selected.type,np.x,np.z,selected.obj.rotation.y);
   select(copy);commitHistory('שכפול '+TYPES[copy.type].name);setStatus('שוכפל <b>'+TYPES[copy.type].name+'</b> — גוררים אותו למקום הרצוי');
 });
@@ -7760,6 +7802,11 @@ canvas.addEventListener('pointermove',function(e){
     if(p.floor){
       var np=clampToHall(applySnap(new THREE.Vector3(p.floor.x+drag.off.x,0,p.floor.z+drag.off.z)),
                          TYPES[drag.item.type].foot);
+      if(drag.item.type==='tray'){
+        var tw=trayWallOf(drag.item);
+        var tpose=trayWallPose(tw,(tw==='n'||tw==='s')?np.x:np.z);
+        np.x=tpose.x;np.z=tpose.z;drag.item.obj.rotation.y=tpose.rot;
+      }
       drag.item.obj.position.x=np.x;drag.item.obj.position.z=np.z;
       updateSelPos();refreshGuides();
     }
@@ -7790,7 +7837,7 @@ function endPointer(e,cancelled){
       disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
-        setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> גבוה על הקיר, סימון צהוב ברצפה מתחתיה · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
+        setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב מעביר לקיר הבא · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
       else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');

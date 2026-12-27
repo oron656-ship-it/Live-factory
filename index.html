@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-89">
+<meta name="live-factory-version" content="2026-12-27-pwa-90">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 89</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 90</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6093,7 +6093,7 @@ var TYPES={
     {id:'elec-in',type:'electrical',role:'control-in',pos:[0.46,4.3,-0.24],dir:[0,1,0]}]},
   sink:{name:'משטח כיור עם ברז',category:'water',foot:0.9,ring:1.08,version:1,ports:[
     {id:'water-in',type:'water',role:'supply-in',pos:[-0.43,0.18,-0.27],dir:[0,-1,0]},
-    {id:'drain-out',type:'drain',role:'drain-out',pos:[-0.43,0.1,0.54],dir:[0,0,1]}]},
+    {id:'drain-out',type:'drain',role:'drain-out',pos:[-0.43,0.02,0.2],dir:[0,-1,0]}]},
   cip:{name:'תחנת CIP — ניקיון',category:'water',foot:0.95,ring:1.18,version:1,ports:[
     {id:'water-in',type:'water',role:'supply-in',pos:[-0.85,0.22,0],dir:[0,-1,0]},
     {id:'water-out',type:'water',role:'supply-out',pos:[0.85,0.22,0],dir:[0,-1,0]},
@@ -6107,7 +6107,7 @@ var ARM_HINT={
   panel:'נוגעים ברצפה כדי להציב <b>לוח חשמל</b> עומד · הכבלים יוצאים מלמעלה אל תעלת התקרה',
   tray:'כל תעלה <b>3 מ׳</b> צמודה לקיר הקרוב, מעל החלון, כ־5.35 מ׳. נוגעים ברצפה ליד הקיר הרצוי — היא נצמדת אליו וזזה רק לאורכו',
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
-  sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז קדימה אל תעלת הרצפה',
+  sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז ישר למטה אל הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
   channel:'נוגעים ברצפה כדי להציב <b>תעלת רצפה ישרה</b> על קווי הריבועים · ליד תעלה קיימת היא מתחברת אליה, גם בצורת T · אורך משנים מהתפריט שלה'
 };
@@ -6519,18 +6519,21 @@ function buildSink(){
     cyl(0.014,0.014,0.08,M.vSteel,p[0],0.34,-0.23,g,10).rotation.x=Math.PI/2;
     cyl(0.06,0.07,0.04,M.stainless,p[0],0.18,-0.27,g,20);        /* floor flange */
   });
-  /* drain: tailpiece, P-trap, horizontal run forward to the floor channel */
+  /* v90 drain (Oron marked it floating in air): tailpiece, P-trap, then
+     straight DOWN into the floor - connected, never floating forward */
   cyl(0.035,0.035,0.2,M.stainless,-0.43,0.56,0,g,16);
   cyl(0.05,0.05,0.05,M.vDark,-0.43,0.64,0,g,6);
   var trap=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.43,0.48,0),new THREE.Vector3(-0.43,0.3,0.02),
-    new THREE.Vector3(-0.43,0.2,0.12),new THREE.Vector3(-0.43,0.14,0.3),
-    new THREE.Vector3(-0.43,0.1,0.46),new THREE.Vector3(-0.43,0.1,0.56)]),32,0.034,12),M.stainless);
+    new THREE.Vector3(-0.43,0.48,0),new THREE.Vector3(-0.43,0.3,0.01),
+    new THREE.Vector3(-0.43,0.19,0.09),new THREE.Vector3(-0.43,0.19,0.18),
+    new THREE.Vector3(-0.43,0.3,0.2),new THREE.Vector3(-0.43,0.42,0.2)]),32,0.034,12),M.stainless);
   trap.castShadow=true;g.add(trap);
-  var drun=cyl(0.038,0.038,0.24,M.stainless,-0.43,0.1,0.46,g,16);drun.rotation.x=Math.PI/2; /* overlaps trap, one continuous pipe */
-  var djoint=new THREE.Mesh(new THREE.SphereGeometry(0.04,16,12),M.stainless);
-  djoint.position.set(-0.43,0.1,0.4);djoint.castShadow=true;g.add(djoint);
-  var dflange=cyl(0.07,0.07,0.03,M.stainless,-0.43,0.1,0.57,g,22);dflange.rotation.x=Math.PI/2;
+  cyl(0.038,0.038,0.44,M.stainless,-0.43,0.22,0.2,g,16);        /* vertical drop to the floor */
+  var djoint=new THREE.Mesh(new THREE.SphereGeometry(0.042,16,12),M.stainless);
+  djoint.position.set(-0.43,0.42,0.2);djoint.castShadow=true;g.add(djoint);
+  cyl(0.05,0.05,0.05,M.vDark,-0.43,0.36,0.2,g,6);               /* cleanout nut */
+  cyl(0.075,0.085,0.035,M.stainless,-0.43,0.018,0.2,g,22);      /* floor flange, sits on floor */
+  cyl(0.045,0.045,0.02,M.drainDark,-0.43,0.04,0.2,g,18);
   hitProxy(g,1.9,1.5,0.85,0,0.72,0);
   return g;
 }

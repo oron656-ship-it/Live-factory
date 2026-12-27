@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-88">
+<meta name="live-factory-version" content="2026-12-27-pwa-89">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 88</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 89</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6684,9 +6684,9 @@ function buildCIP(){
 /* flush floor drainage channel segment: recessed channel, stainless frame,
    grating cover, chevrons showing the fall toward the outlet end */
 function buildChannel(len){
-  /* v86: bright clear light-gray metal, low metalness + emissive so it is never dim */
+  /* v89: real silver stainless (Oron's choice) - polished frame, brushed grating, dark recess for depth; emissive keeps metal from going dim without env light */
   var g=new THREE.Group(),L=Math.max(1,Math.min(Math.max(HALL.w,HALL.d),Math.round(len||2)));
-  var light=new THREE.MeshStandardMaterial({color:0xeef2f5,roughness:0.38,metalness:0.22,emissive:0x6b757d,emissiveIntensity:0.42}), mid=new THREE.MeshStandardMaterial({color:0xc9d2d9,roughness:0.42,metalness:0.25,emissive:0x59636b,emissiveIntensity:0.4}), dark=new THREE.MeshStandardMaterial({color:0x8b97a1,roughness:0.5,metalness:0.25,emissive:0x454f57,emissiveIntensity:0.38});
+  var light=new THREE.MeshStandardMaterial({color:0xe9eef2,roughness:0.26,metalness:0.85,emissive:0x3d454e,emissiveIntensity:0.38}), mid=new THREE.MeshStandardMaterial({color:0xb4bfc8,roughness:0.38,metalness:0.9,emissive:0x2f383f,emissiveIntensity:0.34}), dark=new THREE.MeshStandardMaterial({color:0x59646e,roughness:0.55,metalness:0.7,emissive:0x1a2026,emissiveIntensity:0.3});
   box(L,0.045,0.34,mid,0,0.022,0,g);
   box(L-0.06,0.05,0.22,dark,0,0.024,0,g);
   [-0.155,0.155].forEach(function(z){box(L,0.055,0.05,light,0,0.028,z,g);});

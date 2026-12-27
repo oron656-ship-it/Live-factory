@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-75">
+<meta name="live-factory-version" content="2026-12-27-pwa-76">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 75</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 76</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7212,11 +7212,18 @@ document.querySelectorAll('[data-view]').forEach(function(btn){
     setMode(m);commitHistory('מעבר ל'+VIEW_NAMES[m]);
   });
 });
+function zoomOnSelected(){ /* v76: zoom straight on the item, never up the wall or down to floor */
+  if(!selected)return;
+  var ix=selected.obj.position.x,iz=selected.obj.position.z;
+  if(mode==='walk'){player.yaw=Math.atan2(-(ix-player.pos.x),-(iz-player.pos.z));player.pitch=0;}
+  else if(mode==='top'){topTarget.x=ix;topTarget.z=iz;}
+  else if(isOrbitMode()){orbit.target.set(ix,1.7,iz);}
+}
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
   else{walkFov=Math.max(FOV_MIN,Math.min(FOV_MAX,walkFov-dir*6));player.pitch=0;applyCameraFov();} /* v72 level zoom */
-  showZoomTag();saveUiState();
+  zoomOnSelected();showZoomTag();saveUiState();
 }
 $('zoomIn').addEventListener('click',function(){zoomStep(1);});
 $('zoomOut').addEventListener('click',function(){zoomStep(-1);});
@@ -7826,7 +7833,7 @@ function pinchMove(){
     player.pitch=0; /* v72: zoom stays level at eye height, never down to floor */
     applyCameraFov();
   }
-  showZoomTag();
+  zoomOnSelected();showZoomTag();
 }
 canvas.addEventListener('pointerdown',function(e){
   canvas.setPointerCapture(e.pointerId);

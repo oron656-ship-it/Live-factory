@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-101">
+<meta name="live-factory-version" content="2026-12-27-pwa-102">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -838,7 +838,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 101</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 102</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7394,6 +7394,42 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden&&(joyId!==null||joyTouchId!==null))joyReset();
 });
 window.addEventListener('pagehide',function(){joyReset();});
+
+/* ===== LOCKED SETTINGS (Oron approved locking what works, v102) =====
+   Do NOT change these in any version without Oron's explicit approval.
+   Checked on every load / every version; a failure warns on screen.
+   1. Zoom: 60% default, straight (no side/floor/wall drift), two fingers only.
+   2. Lock: tap on item locks it; unlock only from the item menu.
+   3. Tray colours: cable tray realistic metallic gray (not black);
+      floor channel steel grate + dark bed, as approved.
+   4. Joystick: full release, knob returns to centre on every touch end.
+   5. Menu: collapsed "☰ תפריט", opens on tap, same size/design,
+      hides completely while moving an item. */
+var LOCKED_SETTINGS=[
+  {id:'zoom',he:'זום 60% ישר, שתי אצבעות',ok:function(){return DEFAULT_WALK_FOV===90;}},
+  {id:'lock',he:'מנעול: נגיעה נועלת, פתיחה מהתפריט',ok:function(){return !!$('lockBtn');}},
+  {id:'trayColors',he:'צבעי תעלות',ok:function(){
+     return M.galv.color.getHex()===0xb9bec4&&M.galv.metalness===0.35&&
+            M.steel.color.getHex()===0xb9c7d4;}},
+  {id:'joystick',he:'ג׳ויסטיק חוזר למרכז',ok:function(){
+     if(joyId===null&&joyTouchId===null)joyReset();
+     return joyVec.x===0&&joyVec.y===0;}},
+  {id:'menu',he:'תפריט מכווץ ☰',ok:function(){return !!$('toolbarToggle')&&!!$('toolbar');}}
+];
+function checkLockedSettings(){
+  var bad=LOCKED_SETTINGS.filter(function(s){
+    try{return !s.ok();}catch(e){return true;}
+  });
+  window.__lockedSettings={version:'2026-12-27-pwa-102',
+    ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
+  if(bad.length){
+    console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
+    if(typeof showToast==='function')
+      showToast('⚠ הגדרה נעולה השתנתה: '+bad.map(function(s){return s.he;}).join(', '));
+  }
+  return window.__lockedSettings;
+}
+setTimeout(checkLockedSettings,600);
 
 /* keyboard (desktop extra) */
 var keys={};

@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-82">
+<meta name="live-factory-version" content="2026-12-27-pwa-83">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 82</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 83</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6690,26 +6690,18 @@ function buildCIP(){
 /* flush floor drainage channel segment: recessed channel, stainless frame,
    grating cover, chevrons showing the fall toward the outlet end */
 function buildChannel(len){
-  /* v82 realistic: built from 1 m grate modules with seams, fixed bar
-     spacing and screws; lengthening adds modules, nothing stretches */
+  /* v83: one continuous light-gray metal channel, no 1 m modules */
   var g=new THREE.Group(),L=Math.max(1,Math.min(8,Math.round(len||2)));
-  box(L,0.045,0.34,M.drainDark,0,0.022,0,g);
-  box(L-0.06,0.05,0.22,mat(0x101c26,0.8,0.35),0,0.024,0,g);
-  [-0.155,0.155].forEach(function(z){box(L,0.055,0.05,M.steel,0,0.028,z,g);});
-  [-L/2+0.025,L/2-0.025].forEach(function(x){box(0.05,0.055,0.34,M.steel,x,0.028,0,g);});
-  for(var m=0;m<L;m++){
-    var cx=-L/2+m+0.5;                       /* one 1 m module */
-    box(0.94,0.018,0.27,M.darkSteel,cx,0.04,0,g);          /* grate panel */
-    for(var i=0;i<8;i++)                     /* bars, fixed 0.12 m spacing */
-      box(0.04,0.03,0.26,M.steel,cx-0.42+i*0.12,0.052,0,g);
-    [-0.07,0.07].forEach(function(z){box(0.9,0.016,0.028,M.steel,cx,0.046,z,g);});
-    box(0.13,0.012,0.032,M.drainDark,cx,0.068,0,g);        /* lifting slot */
-    [[-0.42,-0.11],[0.42,-0.11],[-0.42,0.11],[0.42,0.11]].forEach(function(q){
-      cyl(0.016,0.016,0.012,M.darkSteel,cx+q[0],0.066,q[1],g,10);}); /* screws */
-    if(m<L-1)box(0.03,0.06,0.34,M.darkSteel,-L/2+m+1,0.03,0,g); /* module seam */
-  }
-  cyl(0.085,0.085,0.03,mat(0x0e1822,0.8,0.3),L/2-0.16,0.05,0,g,24);
-  var sring=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.014,8,28),M.steel);
+  var light=mat(0xc7ccd1,0.32,0.85), mid=mat(0x9aa3ab,0.4,0.8), dark=mat(0x59636b,0.55,0.65);
+  box(L,0.045,0.34,mid,0,0.022,0,g);
+  box(L-0.06,0.05,0.22,dark,0,0.024,0,g);
+  [-0.155,0.155].forEach(function(z){box(L,0.055,0.05,light,0,0.028,z,g);});
+  [-L/2+0.025,L/2-0.025].forEach(function(x){box(0.05,0.055,0.34,light,x,0.028,0,g);});
+  box(L-0.08,0.018,0.27,light,0,0.04,0,g);
+  for(var x=-L/2+0.12;x<L/2-0.06;x+=0.12)box(0.04,0.03,0.26,mid,x,0.052,0,g);
+  [-0.07,0.07].forEach(function(z){box(L-0.1,0.016,0.028,light,0,0.046,z,g);});
+  cyl(0.085,0.085,0.03,dark,L/2-0.16,0.05,0,g,24);
+  var sring=new THREE.Mesh(new THREE.TorusGeometry(0.085,0.014,8,28),light);
   sring.position.set(L/2-0.16,0.066,0);sring.rotation.x=Math.PI/2;g.add(sring);
   hitProxy(g,L,0.2,0.46,0,0.1,0);
   return g;

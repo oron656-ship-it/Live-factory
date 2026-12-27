@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-108">
+<meta name="live-factory-version" content="2026-12-28-pwa-109">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 108</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 109</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7275,23 +7275,22 @@ function centerSelectedInView(){ /* v107: item centre = screen centre, every vie
 function zoomOnSelected(){ /* v107: pinch/buttons zoom on the item, not hall/screen centre */
   centerSelectedInView();
 }
-function focusSelected(){ /* v107: focus from anywhere, in every view */
+function focusSelected(){ /* v109: tap shows the item's FRONT, never its back; item itself never rotates */
   if(!selected)return;
   var c=itemFocusCenter(selected),size=itemFocusSize(selected);
+  var rot=selected.obj.rotation.y;
+  var fx=Math.sin(rot),fz=Math.cos(rot); /* local +Z = front face */
   if(mode==='walk'){
-    var dx=c.x-player.pos.x,dz=c.z-player.pos.z,dist=Math.hypot(dx,dz);
     var want=Math.max(3.5,Math.min(7,size*2.2));
-    if(dist>want||dist<Math.min(3,want)){
-      var ux,uz;
-      if(dist>0.01){ux=dx/dist;uz=dz/dist;}
-      else{ux=-Math.sin(player.yaw);uz=-Math.cos(player.yaw);}
-      player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x-ux*want));
-      player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z-uz*want));
-    }
+    player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+fx*want));
+    player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,c.z+fz*want));
   }else if(mode==='top'){
     topHeight=Math.min(topHeight,Math.max(8,Math.min(16,size*2.6)));
   }else if(isOrbitMode()){
-    orbit.dist=Math.min(orbit.dist,Math.max(8,Math.min(16,size*2.6)));
+    orbit.az=Math.atan2(fx,fz); /* camera in front of the item */
+    orbit.pol=1.25;
+    orbit.dist=Math.max(8,Math.min(16,size*2.6));
+    updateWallVisibility();
   }
   centerSelectedInView();
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
@@ -7304,7 +7303,7 @@ function focusPlacedItem(){ /* v108: a newly placed item is shown from its own s
      hall side of that face so the camera never sits inside a wall */
   var rot=selected.obj.rotation.y;
   var dx=Math.sin(rot),dz=Math.cos(rot);
-  if(dx*c.x+dz*c.z>0){dx=-dx;dz=-dz;}
+  /* v109: never flip to the back side */
   if(mode==='walk'){
     var want=Math.max(3.5,Math.min(7,size*2.2));
     player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,c.x+dx*want));
@@ -7486,7 +7485,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-108',
+  window.__lockedSettings={version:'2026-12-28-pwa-109',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);

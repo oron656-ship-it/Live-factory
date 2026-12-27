@@ -689,7 +689,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-61">
+<meta name="live-factory-version" content="2026-12-27-pwa-62">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -820,7 +820,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 61</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 62</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5981,6 +5981,7 @@ box(0.7,0.16,HALL.d+0.5,M.wall,-hw-0.1,6.14,0,ceilingGroup);box(0.7,0.16,HALL.d+
 
 /* expansion wall sign */
 function textPlane(lines,w,h,bg,fg){
+  if(typeof HIDE_ITEM_LABELS!=='undefined'&&HIDE_ITEM_LABELS){var e=new THREE.Mesh(new THREE.PlaneGeometry(0.001,0.001),new THREE.MeshBasicMaterial({visible:false}));e.visible=false;return e;}
   var c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
   var g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
   g.strokeStyle=fg;g.lineWidth=10;g.strokeRect(12,12,c.width-24,c.height-24);
@@ -6044,6 +6045,7 @@ var floorAxesGroup=new THREE.Group();floorAxesGroup.visible=false;scene.add(floo
   yLab.position.set(0.62,2.3,0);yLab.material.transparent=true;yLab.material.opacity=0.9;
   floorAxesGroup.add(yLab);
 })();
+var HIDE_ITEM_LABELS=true; /* item signs removed at Oron's decision; he will choose signs later */
 
 /* ---------- MODULE 3: COMPONENTS (placeable infrastructure) ---------- */
 /* Every placed item is a component instance: stable uid, definition version,

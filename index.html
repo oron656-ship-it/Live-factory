@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-69">
+<meta name="live-factory-version" content="2026-12-27-pwa-70">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 69</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 70</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6938,7 +6938,7 @@ function snapshotLayout(){
    steps): saveUiState() settles the camera into the current entry. */
 function captureCamera(){
   return{player:{x:player.pos.x,z:player.pos.z,yaw:player.yaw,pitch:player.pitch},
-    walkFov:walkFov,topTarget:{x:topTarget.x,z:topTarget.z},topHeight:topHeight,
+    walkFov:walkFov,zoomDefaultV70:zoomDefaultV70,topTarget:{x:topTarget.x,z:topTarget.z},topHeight:topHeight,
     orbit:{az:orbit.az,pol:orbit.pol,dist:orbit.dist,
            tx:orbit.target.x,ty:orbit.target.y,tz:orbit.target.z},
     freeOrbit:{az:freeOrbit.az,pol:freeOrbit.pol,dist:freeOrbit.dist}};
@@ -7086,8 +7086,10 @@ $('redoBtn').addEventListener('click',stepForward);
    Touch gestures and navigation buttons drive the same state. */
 var player={pos:new THREE.Vector3(START.x,EYE,START.z),yaw:START.yaw,pitch:START.pitch};
 var topTarget=new THREE.Vector3(0,0,0),topHeight=(appEl.clientWidth<appEl.clientHeight)?27:19;
-var WALK_FOV=62,walkFov=WALK_FOV;   /* pinch zoom in walk view narrows/widens this */
-var TOP_MIN=8,TOP_MAX=34,FOV_MIN=28,FOV_MAX=75;
+var WALK_FOV=62;   /* 100% zoom reference; pinch zoom narrows/widens walkFov */
+var DEFAULT_WALK_FOV=90,walkFov=DEFAULT_WALK_FOV;   /* Oron chose 60% default (v70) */
+var TOP_MIN=8,TOP_MAX=34,FOV_MIN=28,FOV_MAX=90;   /* 90 = 60% zoom, widest */
+var zoomDefaultV70=true;   /* fresh install already at 60%; old saves migrate once in restore */
 var ORBIT_MIN=9,ORBIT_MAX=42;
 var orbit={target:new THREE.Vector3(0,1.6,0),dist:22,az:0.75,pol:1.02};
 var VIEW_PRESETS={
@@ -7949,7 +7951,7 @@ function saveUiState(){
       orbit:{az:orbit.az,pol:orbit.pol,dist:orbit.dist,
              tx:orbit.target.x,ty:orbit.target.y,tz:orbit.target.z},
       player:{x:player.pos.x,z:player.pos.z,yaw:player.yaw,pitch:player.pitch},
-      walkFov:walkFov,topTarget:{x:topTarget.x,z:topTarget.z},topHeight:topHeight,
+      walkFov:walkFov,zoomDefaultV70:zoomDefaultV70,topTarget:{x:topTarget.x,z:topTarget.z},topHeight:topHeight,
       selectedUid:selected?selected.uid:null,
       paletteOpen:$('palette').classList.contains('open'),armedTool:armedTool,
       worldOpen:$('worldPanel').classList.contains('open'),
@@ -7973,7 +7975,9 @@ function restoreUiState(){
       player.yaw=num(data.player.yaw,START.yaw,-Math.PI*4,Math.PI*4);
       player.pitch=num(data.player.pitch,START.pitch,-1.15,1.15);
     }
-    walkFov=num(data.walkFov,WALK_FOV,FOV_MIN,FOV_MAX);
+    walkFov=num(data.walkFov,DEFAULT_WALK_FOV,FOV_MIN,FOV_MAX);
+    zoomDefaultV70=!!data.zoomDefaultV70;
+    if(!zoomDefaultV70){walkFov=DEFAULT_WALK_FOV;zoomDefaultV70=true;}
     if(data.topTarget){
       topTarget.x=num(data.topTarget.x,0,-hw,hw);
       topTarget.z=num(data.topTarget.z,0,-hd,hd);

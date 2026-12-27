@@ -688,7 +688,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-57">
+<meta name="live-factory-version" content="2026-12-27-pwa-58">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -819,7 +819,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 57</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 58</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6077,7 +6077,7 @@ var TYPES={
 };
 var ARM_HINT={
   panel:'נוגעים ברצפה כדי להציב <b>לוח חשמל</b> עומד · הכבלים יוצאים מלמעלה אל תעלת התקרה',
-  tray:'נוגעים ברצפה <b>מתחת</b> למקום הרצוי — <b>תעלת הכבלים תיתלה מהתקרה</b>, בלי לתפוס מקום ברצפה',
+  tray:'כל תעלה <b>3 מ׳</b> בתקרה. נוגעים ברצפה מתחת למקום הרצוי — <b>סימון צהוב ברצפה מראה בדיוק איפה התעלה</b>',
   water:'נוגעים ברצפה כדי להציב <b>ברז חשמלי ממונע</b> · המפעיל הכחול והנורות לכיוון האולם, התעלה עולה לתקרת הכבלים',
   sink:'נוגעים ברצפה כדי להציב <b>משטח כיור עם ברז</b> · כיור נירוסטה שקוע, ברז צוואר־ברבור עם ידיות, וניקוז קדימה אל תעלת הרצפה',
   cip:'נוגעים ברצפה כדי להציב <b>תחנת CIP לניקיון</b> · ברזי פרפר ידניים כחולים, משאבת מינון ומיכל חומר ניקוי, ליד הברז החשמלי לבחירתך',
@@ -6238,6 +6238,16 @@ function buildTray(){
     });
   });
   box(0.2,0.03,0.05,mat(0x1c7a3d,0.5,0.2),-1.2,H-0.13,0.2,g);    /* earth strap */
+  /* bright floor projection so the ceiling tray location is visible
+     from walk view: yellow outline exactly under the 3m tray */
+  var proj=new THREE.Mesh(new THREE.PlaneGeometry(L,0.56),
+    new THREE.MeshBasicMaterial({color:0xffd54a,transparent:true,opacity:0.28,depthWrite:false}));
+  proj.rotation.x=-Math.PI/2;proj.position.set(0,0.02,0);g.add(proj);
+  [[0,0.28,L,0.05],[0,-0.28,L,0.05],[-L/2,0,0.05,0.56],[L/2,0,0.05,0.56]].forEach(function(e){
+    var edge=new THREE.Mesh(new THREE.PlaneGeometry(e[2],e[3]),
+      new THREE.MeshBasicMaterial({color:0xffd54a,transparent:true,opacity:0.9,depthWrite:false}));
+    edge.rotation.x=-Math.PI/2;edge.position.set(e[0],0.025,e[1]);g.add(edge);
+  });
   hitProxy(g,L,0.55,0.7,0,H,0);
   return g;
 }
@@ -6785,7 +6795,9 @@ function backFeedback(msg){
 }
 var VIEW_NAMES={walk:'הליכה',top:'מבט־על',front:'מבט קדמי',side:'מבט צדי',free:'מבט תלת־ממדי חופשי'};
 function defaultStatus(){
-  if(armedTool)setStatus(ARM_HINT[armedTool]+' · '+(snapOn
+  if(armedTool==='tray'){var tc=items.filter(function(i){return i.type==='tray';}).length;
+    setStatus(ARM_HINT.tray+' · <b>באולם: '+tc+' תעלות = '+(tc*3)+' מ׳</b>');}
+  else if(armedTool)setStatus(ARM_HINT[armedTool]+' · '+(snapOn
     ?'<b>הצמדה לרשת 0.5 מ׳ פעילה</b>':'הצבה חופשית')+' · לביטול פותחים הצבה ולוחצים ביטול בחירה');
   else if(selected)setStatus('<b>'+TYPES[selected.type].name+'</b> נבחר — גוררים אותו כדי להזיז, סיבוב/מחיקה מהתפריט למטה');
   else if(mode==='walk')setStatus('הליכה באולם · ג׳ויסטיק לזוז, גרירה להסתכל, <b>צביטת שתי אצבעות לזום</b> · <b>הצבה</b> להוספת תשתיות');
@@ -7765,7 +7777,9 @@ function endPointer(e,cancelled){
       var np=clampToHall(applySnap(p.floor.clone()),TYPES[armedTool].foot);
       var item=addItem(armedTool,np.x,np.z,0);
       commitHistory('הצבת '+TYPES[item.type].name);
-      setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · אפשר להמשיך להציב, או לסגור את ההצבה ולסדר');
+      if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
+        setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> בתקרה, סימון צהוב ברצפה מתחתיה · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
+      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> · אפשר להמשיך להציב, או לסגור את ההצבה ולסדר');
       /* stay armed for placing more of the same; selection via tapping after closing */
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');

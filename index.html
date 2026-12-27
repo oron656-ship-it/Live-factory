@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-83">
+<meta name="live-factory-version" content="2026-12-27-pwa-84">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 83</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 84</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7247,7 +7247,7 @@ function focusSelected(){ /* v81: selecting approaches the item, zoom then works
   var ix=selected.obj.position.x,iz=selected.obj.position.z;
   if(mode==='walk'){
     var dx=ix-player.pos.x,dz=iz-player.pos.z,dist=Math.hypot(dx,dz);
-    var want=3.2;
+    var want=5.5;
     if(dist>want&&dist>0.01){
       player.pos.x=Math.max(-hw+0.45,Math.min(hw-0.45,ix-dx/dist*want));
       player.pos.z=Math.max(-hd+0.45,Math.min(hd-0.45,iz-dz/dist*want));
@@ -7255,9 +7255,9 @@ function focusSelected(){ /* v81: selecting approaches the item, zoom then works
     zoomOnSelected();
     if(walkFov>62){walkFov=62;applyCameraFov();}
   }else if(mode==='top'){
-    topTarget.x=ix;topTarget.z=iz;topHeight=Math.min(topHeight,10);
+    topTarget.x=ix;topTarget.z=iz;topHeight=Math.min(topHeight,14);
   }else if(isOrbitMode()){
-    orbit.dist=Math.min(orbit.dist,10);zoomOnSelected();updateWallVisibility();
+    orbit.dist=Math.min(orbit.dist,14);zoomOnSelected();updateWallVisibility();
   }
   showToast('◎ '+TYPES[selected.type].name+' נבחר');
   saveUiState();

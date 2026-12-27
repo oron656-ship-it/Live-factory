@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-84">
+<meta name="live-factory-version" content="2026-12-27-pwa-85">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 84</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 85</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6691,7 +6691,7 @@ function buildCIP(){
    grating cover, chevrons showing the fall toward the outlet end */
 function buildChannel(len){
   /* v83: one continuous light-gray metal channel, no 1 m modules */
-  var g=new THREE.Group(),L=Math.max(1,Math.min(8,Math.round(len||2)));
+  var g=new THREE.Group(),L=Math.max(1,Math.min(Math.max(HALL.w,HALL.d),Math.round(len||2)));
   var light=mat(0xc7ccd1,0.32,0.85), mid=mat(0x9aa3ab,0.4,0.8), dark=mat(0x59636b,0.55,0.65);
   box(L,0.045,0.34,mid,0,0.022,0,g);
   box(L-0.06,0.05,0.22,dark,0,0.024,0,g);
@@ -6738,7 +6738,9 @@ function trayAlongOf(item,wall){
   return (wall==='n'||wall==='s')?item.obj.position.x:item.obj.position.z;
 }
 /* v75 floor channel: always straight on floor squares, joins neighbour (T) */
-function channelLen(v){return Math.max(1,Math.min(8,Math.round(v==null?2:v)));}
+/* v85: length up to the hall wall (was capped at 8 m): 16 m along, 12 m across */
+function channelLen(v){return Math.max(1,Math.min(Math.max(HALL.w,HALL.d),Math.round(v==null?2:v)));}
+function channelMaxLen(rot){return Math.abs(Math.cos(rot||0))>=Math.abs(Math.sin(rot||0))?HALL.w:HALL.d;}
 function channelPose(x,z,rot,len,exclude,free){
   len=channelLen(len);
   var horiz=Math.abs(Math.cos(rot||0))>=Math.abs(Math.sin(rot||0));
@@ -6786,7 +6788,7 @@ function rebuildChannel(item){
 }
 function addItem(type,x,z,rot,skipSave,saved){
   if(type==='tray'){var tp=nearestTrayPose(x,z);x=tp.x;z=tp.z;rot=tp.rot;}
-  var len=type==='channel'?channelLen(saved&&saved.len):undefined;
+  var len=type==='channel'?Math.min(channelLen(saved&&saved.len),channelMaxLen(rot||0)):undefined;
   if(type==='channel'){var cp=channelPose(x,z,rot,len,null);x=cp.x;z=cp.z;rot=cp.rot;}
   var obj=BUILDERS[type](len);
   obj.position.set(x,0,z);obj.rotation.y=rot||0;
@@ -7527,12 +7529,16 @@ $('lockBtn').addEventListener('click',function(){
 function changeChannelLen(d){
   if(!selected||selected.type!=='channel')return;
   if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לשנות אורך');return;}
-  var nl=channelLen((selected.len||2)+d);if(nl===selected.len)return;
+  var cur=channelLen(selected.len),maxLen=channelMaxLen(selected.obj.rotation.y);
+  if(d>0&&cur>=maxLen){setStatus('🧱 <b>התעלה הגיעה לקיר</b> — זה האורך המרבי באולם בכיוון הזה ('+maxLen+' מ׳)');return;}
+  if(d<0&&cur<=1){setStatus('<b>תעלת רצפה</b> באורך המינימלי (1 מ׳)');return;}
+  var nl=Math.max(1,Math.min(maxLen,cur+d));if(nl===selected.len)return;
   selected.len=nl;rebuildChannel(selected);
   var cp=channelPose(selected.obj.position.x,selected.obj.position.z,selected.obj.rotation.y,nl,selected);
   selected.obj.position.x=cp.x;selected.obj.position.z=cp.z;selected.obj.rotation.y=cp.rot;
   saveLayout();select(selected);commitHistory('שינוי אורך תעלת רצפה ל־'+nl+' מ׳');
-  setStatus('<b>תעלת רצפה</b> באורך <b>'+nl+' מ׳</b>, ישרה על קווי הרצפה');
+  setStatus(nl>=maxLen?'🧱 <b>תעלת רצפה</b> באורך <b>'+nl+' מ׳ — הגיעה לקיר</b>, זה המרבי באולם בכיוון הזה'
+    :'<b>תעלת רצפה</b> באורך <b>'+nl+' מ׳</b>, ישרה על קווי הרצפה');
 }
 $('lenMinusBtn').addEventListener('click',function(){changeChannelLen(-1);});
 $('lenPlusBtn').addEventListener('click',function(){changeChannelLen(1);});
@@ -7551,8 +7557,10 @@ $('rotBtn').addEventListener('click',function(){
     /* shift whole group back inside hall if needed, keeping relative layout */
     var minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
     grp.forEach(function(o){var f=TYPES[o.type].foot||0.5;
-      minX=Math.min(minX,o.obj.position.x-f);maxX=Math.max(maxX,o.obj.position.x+f);
-      minZ=Math.min(minZ,o.obj.position.z-f);maxZ=Math.max(maxZ,o.obj.position.z+f);});
+      var hx=o.type==='channel'?(Math.abs(Math.cos(o.obj.rotation.y))>=0.5?channelLen(o.len)/2:0.2):f;
+      var hz=o.type==='channel'?(Math.abs(Math.cos(o.obj.rotation.y))>=0.5?0.2:channelLen(o.len)/2):f;
+      minX=Math.min(minX,o.obj.position.x-hx);maxX=Math.max(maxX,o.obj.position.x+hx);
+      minZ=Math.min(minZ,o.obj.position.z-hz);maxZ=Math.max(maxZ,o.obj.position.z+hz);});
     var shX=minX<-hw?-hw-minX:(maxX>hw?hw-maxX:0),shZ=minZ<-hd?-hd-minZ:(maxZ>hd?hd-maxZ:0);
     grp.forEach(function(o){o.obj.position.x+=shX;o.obj.position.z+=shZ;});
     saveLayout();refreshGuides();updateSelPos();
@@ -7570,6 +7578,8 @@ $('rotBtn').addEventListener('click',function(){
     setStatus('<b>תעלת כבלים</b> סובבה במקום ונשארה צמודה ל'+TRAY_WALL_NAMES[cur]+' · גוררים אותה לאורך הקיר');
     return;
   }
+  if(selected.type==='channel'&&channelLen(selected.len)>channelMaxLen(selected.obj.rotation.y+Math.PI/2)){
+    setStatus('🧱 התעלה ארוכה מדי לסיבוב בכיוון הזה ('+channelLen(selected.len)+' מ׳, האולם '+channelMaxLen(selected.obj.rotation.y+Math.PI/2)+' מ׳) — מקצרים אותה קודם');return;}
   if(selected.type==='channel'){var cp2=channelPose(selected.obj.position.x,selected.obj.position.z,selected.obj.rotation.y+Math.PI/2,selected.len,selected);selected.obj.position.x=cp2.x;selected.obj.position.z=cp2.z;selected.obj.rotation.y=cp2.rot;}else selected.obj.rotation.y+=Math.PI/4;saveLayout();refreshGuides();updateSelPos();
   commitHistory('סיבוב '+TYPES[selected.type].name);
   setStatus('<b>'+TYPES[selected.type].name+'</b> סובב ל־'+

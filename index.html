@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-72">
+<meta name="live-factory-version" content="2026-12-27-pwa-73">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 72</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 73</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -983,6 +983,7 @@
     <button class="wideBtn" id="rotBtn" type="button">⟳ סיבוב 45°</button>
     <button class="wideBtn" id="dupBtn" type="button">⧉ שכפול</button>
     <button class="wideBtn danger" id="delBtn" type="button">🗑 מחיקה</button>
+    <button class="wideBtn" id="lockBtn" type="button">🔓 נעילה</button>
     <button class="wideBtn" id="deselBtn" type="button">סיום</button>
   </div>
 </section>
@@ -6747,6 +6748,7 @@ function addItem(type,x,z,rot,skipSave,saved){
   var item={id:nextId++,type:type,obj:obj,
     uid:(saved&&saved.uid)||('fac-'+Date.now().toString(36)+'-'+nextId),
     version:Math.max((saved&&saved.version)||0,TYPES[type].version),
+    locked:!!(saved&&saved.locked),
     ports:clonePorts(type,(saved&&saved.version>=TYPES[type].version)?saved.ports:null)};
   obj.traverse(function(o){o.userData.itemId=item.id;});
   portMarkers(item);
@@ -6877,7 +6879,8 @@ function select(item){
     ring.scale.setScalar((TYPES[item.type].ring||0.7)/0.67);
     ring.position.set(item.obj.position.x,TYPES[item.type].ringY||0.02,item.obj.position.z);
     ring.visible=true;
-    $('selName').textContent=TYPES[item.type].name;
+    $('selName').textContent=TYPES[item.type].name+(item.locked?' 🔒':'');
+    $('lockBtn').textContent=item.locked?'🔒 פתיחת מנעול':'🔓 נעילה';
     if(!item.dims)item.dims=computeDims(item.obj);
     updateSelPos();
     $('selMenu').classList.add('open');
@@ -6902,7 +6905,7 @@ function updateSelPos(){
 function saveLayout(){
   try{
     var data={v:4,items:items.map(function(i){return{type:i.type,uid:i.uid,
-      version:i.version,ports:i.ports,
+      version:i.version,ports:i.ports,locked:i.locked?1:0,
       x:+i.obj.position.x.toFixed(2),z:+i.obj.position.z.toFixed(2),
       rot:+i.obj.rotation.y.toFixed(3)};})};
     localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -6926,7 +6929,7 @@ function loadLayout(){
 /* ---------- action history: back / undo / redo ---------- */
 function snapshotLayout(){
   return JSON.stringify(items.map(function(i){return{type:i.type,uid:i.uid,
-    version:i.version,ports:i.ports,
+    version:i.version,ports:i.ports,locked:i.locked?1:0,
     x:+i.obj.position.x.toFixed(3),z:+i.obj.position.z.toFixed(3),
     rot:+i.obj.rotation.y.toFixed(4)};}));
 }
@@ -7403,8 +7406,17 @@ $('clearBtn').addEventListener('click',function(){
   items=[];updateCount();saveLayout();commitHistory('פינוי האולם');
   setStatus('האולם פונה. אפשר להתחיל לסדר מחדש מההצבה, או <b>בטל</b> כדי להחזיר הכול.');
 });
+$('lockBtn').addEventListener('click',function(){
+  if(!selected)return;
+  selected.locked=!selected.locked;   /* v73: lock/unlock only from item menu */
+  saveLayout();select(selected);
+  commitHistory((selected.locked?'נעילת ':'פתיחת מנעול ')+TYPES[selected.type].name);
+  setStatus(selected.locked?'<b>'+TYPES[selected.type].name+'</b> 🔒 נעול — לא יזוז בטעות. פתיחה רק מהתפריט הזה'
+    :'<b>'+TYPES[selected.type].name+'</b> 🔓 פתוח — אפשר להזיז אותו');
+});
 $('rotBtn').addEventListener('click',function(){
   if(!selected)return;
+  if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לסובב');return;}
   if(selected.type==='tray'){
     /* v67: rotate in place (Oron: it escaped to the far end of the
        next wall). Flip end-to-end, same centre, same wall, still flush. */
@@ -7437,7 +7449,8 @@ $('dupBtn').addEventListener('click',function(){
   select(copy);commitHistory('שכפול '+TYPES[copy.type].name);setStatus('שוכפל <b>'+TYPES[copy.type].name+'</b> — גוררים אותו למקום הרצוי');
 });
 $('delBtn').addEventListener('click',function(){
-  if(!selected)return;var name=TYPES[selected.type].name;
+  if(!selected)return;
+  if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי למחוק');return;}var name=TYPES[selected.type].name;
   removeItem(selected);commitHistory('מחיקת '+name);
   setStatus('<b>'+name+'</b> הוסר מהאולם · <b>בטל</b> מחזיר אותו');
 });
@@ -7593,7 +7606,7 @@ function sanitizeImport(data){
       version:ports?(+s.version||0):0,   /* no valid ports -> library defaults */
       ports:ports,
       x:Math.max(-hw,Math.min(hw,x)),z:Math.max(-hd,Math.min(hd,z)),
-      rot:isFinite(rot)?rot:0});
+      rot:isFinite(rot)?rot:0,locked:s.locked?1:0});
   });
   if(raw.length&&!out.length)
     throw new Error('כל הפריטים בקובץ הם מסוג לא מוכר — לא יובא כלום.');
@@ -7813,6 +7826,7 @@ canvas.addEventListener('pointermove',function(e){
     orbit.pol=Math.max(0.18,Math.min(1.52,orbit.pol-dy*0.0052));
     updateWallVisibility();
   }else if(drag.kind==='item'){
+    if(drag.item.locked){drag.x=lp.x;drag.y=lp.y;return;} /* v73 locked: no move */
     var p=pick(e);
     if(p.floor){
       var np=clampToHall(applySnap(new THREE.Vector3(p.floor.x+drag.off.x,0,p.floor.z+drag.off.z)),

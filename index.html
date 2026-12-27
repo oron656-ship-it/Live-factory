@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-97">
+<meta name="live-factory-version" content="2026-12-27-pwa-98">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -838,7 +838,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 97</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 98</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7523,14 +7523,23 @@ $('disconnectBtn').addEventListener('click',function(){
   commitHistory('הפרדת '+name+' מהקבוצה');
   setStatus('<b>'+name+'</b> הופרד מהקבוצה — זז לבד');
 });
-$('lockBtn').addEventListener('click',function(){
+var lockTapAt=0;
+function toggleLockFromMenu(e){
+  if(e){e.preventDefault();e.stopPropagation();}
+  var now=Date.now();if(now-lockTapAt<500)return;lockTapAt=now;
   if(!selected)return;
-  selected.locked=!selected.locked;   /* v73: lock/unlock only from item menu */
-  saveLayout();select(selected);
-  commitHistory((selected.locked?'נעילת ':'פתיחת מנעול ')+TYPES[selected.type].name);
-  setStatus(selected.locked?'<b>'+TYPES[selected.type].name+'</b> 🔒 נעול — לא יזוז בטעות. פתיחה רק מהתפריט הזה'
-    :'<b>'+TYPES[selected.type].name+'</b> 🔓 פתוח — אפשר להזיז אותו');
-});
+  var item=selected;
+  item.locked=!item.locked;   /* v98: lock/unlock from menu, menu stays open */
+  saveLayout();select(item);
+  $('selMenu').classList.add('open');sheetOpen();
+  commitHistory((item.locked?'נעילת ':'פתיחת מנעול ')+TYPES[item.type].name);
+  setStatus(item.locked?'<b>'+TYPES[item.type].name+'</b> 🔒 נעול — לא יזוז בטעות. פתיחה רק מהתפריט הזה'
+    :'<b>'+TYPES[item.type].name+'</b> 🔓 פתוח — אפשר להזיז אותו');
+  showToast(item.locked?'🔒 ננעל':'🔓 נפתח');
+}
+$('lockBtn').addEventListener('pointerdown',toggleLockFromMenu);
+$('lockBtn').addEventListener('touchstart',toggleLockFromMenu,{passive:false});
+$('lockBtn').addEventListener('click',toggleLockFromMenu);
 function changeChannelLen(d){
   if(!selected||selected.type!=='channel')return;
   if(selected.locked){setStatus('🔒 הפריט נעול — פותחים את המנעול מהתפריט כדי לשנות אורך');return;}
@@ -7843,7 +7852,9 @@ $('importYes').addEventListener('click',function(){
 
 /* stop menu touches from reaching canvas handlers */
 ['toolbar','palette','selMenu','sideBtns','joy','alignBtn','worldPanel','navBar'].forEach(function(id){
-  $(id).addEventListener('pointerdown',function(e){e.stopPropagation();});
+  ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(t){
+    $(id).addEventListener(t,function(e){e.stopPropagation();},{passive:true});
+  });
 });
 
 /* ---------- MODULE 7: INPUT - scene pointer: look / pan / orbit / drag / place / pinch ----------
@@ -8061,15 +8072,17 @@ function endPointer(e,cancelled){
     if(movedFar){
       saveLayout();updateSelPos();refreshGuides();
       commitHistory(d.group&&d.group.length>1?'הזזת קבוצת פריטים':'הזזת '+TYPES[d.item.type].name);
-    }else if(!d.item.locked&&d.prevSelected===d.item){ /* v97: tap locks even if finger moved slightly, as long as item stayed */
-      /* v74: a tap on the item locks it; a drag still moves it.
-         Unlocking stays only from the item menu. */
+    }else if(!d.item.locked){ /* v98: any tap on an item locks it; a drag still moves it */
       d.item.locked=true;saveLayout();select(d.item);focusSelected();
+      $('selMenu').classList.add('open');sheetOpen();
       commitHistory('נעילת '+TYPES[d.item.type].name);
-      setStatus('<b>'+TYPES[d.item.type].name+'</b> 🔒 נעול בלחיצה — לא יזוז בטעות. פתיחה רק מהתפריט שלו');
-    }else if(d.prevSelected!==d.item){
-      focusSelected();
-      commitHistory('בחירת '+TYPES[d.item.type].name);
+      setStatus('<b>'+TYPES[d.item.type].name+'</b> 🔒 נעול בנגיעה — לא יזוז בטעות. פתיחה רק מהתפריט שלו');
+      showToast('🔒 ננעל');
+    }else{
+      select(d.item);focusSelected();
+      $('selMenu').classList.add('open');sheetOpen();
+      if(d.prevSelected!==d.item)commitHistory('בחירת '+TYPES[d.item.type].name);
+      setStatus('<b>'+TYPES[d.item.type].name+'</b> 🔒 נעול — פתיחה רק מהתפריט שלו');
     }
   }else if((d.kind==='look'||d.kind==='pan'||d.kind==='orbit')&&!d.moved){
     if(selected){var selName=TYPES[selected.type].name;

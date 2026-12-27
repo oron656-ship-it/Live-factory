@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-111">
+<meta name="live-factory-version" content="2026-12-28-pwa-112">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -844,7 +844,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 111</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 112</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7275,6 +7275,14 @@ function centerSelectedInView(){ /* v107: item centre = screen centre, every vie
 function zoomOnSelected(){ /* v111: zoom stays straight; selection does not move camera */ }
 function focusSelected(){ /* v111: selection only marks + opens menu; camera untouched */ if(selected)showToast('◎ '+TYPES[selected.type].name+' נבחר'); }
 function focusPlacedItem(){ /* v111: placed item selected + menu; camera untouched */ }
+function placementFacingRot(x,z){ /* v112: placed item faces Oron where he stands - front (local +Z: labels/doors) toward him, never side/back; camera untouched. Tray keeps its wall pose (front into the hall), channel keeps straight floor snap. */
+  var vx,vz;
+  if(isOrbitMode()){var cp=orbitCameraPos(_orbitPos);vx=cp.x;vz=cp.z;}
+  else{vx=player.pos.x;vz=player.pos.z;}
+  var dx=vx-x,dz=vz-z;
+  if(Math.hypot(dx,dz)<0.3)return isOrbitMode()?0:player.yaw;
+  return Math.atan2(dx,dz); /* rotated +Z = (sin rot, cos rot) points at the viewer */
+}
 function zoomStep(dir){   /* dir +1 = closer, -1 = farther; all views */
   if(mode==='top')topHeight=Math.max(TOP_MIN,Math.min(TOP_MAX,topHeight-dir*2.5));
   else if(isOrbitMode())orbit.dist=Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,orbit.dist-dir*2.5));
@@ -7441,7 +7449,7 @@ function checkLockedSettings(){
   var bad=LOCKED_SETTINGS.filter(function(s){
     try{return !s.ok();}catch(e){return true;}
   });
-  window.__lockedSettings={version:'2026-12-28-pwa-111',
+  window.__lockedSettings={version:'2026-12-28-pwa-112',
     ok:bad.length===0,failed:bad.map(function(s){return s.id;})};
   if(bad.length){
     console.warn('LOCKED SETTINGS CHANGED:',window.__lockedSettings.failed);
@@ -8120,7 +8128,7 @@ function endPointer(e,cancelled){
     var p=pick(e);
     if(p.floor&&Math.abs(p.floor.x)<=hw&&Math.abs(p.floor.z)<=hd){
       var np=clampToHall(applySnap(p.floor.clone()),TYPES[armedTool].foot);
-      var item=addItem(armedTool,np.x,np.z,0);
+      var item=addItem(armedTool,np.x,np.z,placementFacingRot(np.x,np.z));
       disarm();   /* one placement, then the tool disarms itself (Oron's choice) */
       /* v111: placed item selected, menu opens, camera untouched */
       select(item);focusPlacedItem();
@@ -8128,7 +8136,7 @@ function endPointer(e,cancelled){
       commitHistory('הצבת '+TYPES[item.type].name);
       if(item.type==='tray'){var tc2=items.filter(function(i){return i.type==='tray';}).length;
         setStatus('הוצבה <b>תעלת כבלים 3 מ׳</b> צמודה ל'+TRAY_WALL_NAMES[trayWallOf(item)]+', סימון צהוב ברצפה מתחתיה · גוררים לאורך הקיר, סיבוב הופך אותה במקום · <b>סה״כ '+tc2+' תעלות = '+(tc2*3)+' מ׳</b>');}
-      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> ונבחר — התפריט שלו פתוח, המצלמה לא זזה · לעוד אחד בוחרים שוב מההצבה');
+      else setStatus('הוצב <b>'+TYPES[item.type].name+'</b> עם הפנים אליך ונבחר — התפריט שלו פתוח, המצלמה לא זזה · לעוד אחד בוחרים שוב מההצבה');
     }else{
       setStatus('מחוץ לאולם — נוגעים ברצפה בתוך האולם כדי להציב');
     }

@@ -20,8 +20,9 @@
   .panel{background:#ffffff;border:1.5px solid #7fa8c4;color:#0d2f47;
          border-radius:14px;box-shadow:0 6px 24px rgba(10,45,80,.18)}
   /* ===== top toolbar : small, fixed, never moves the camera ===== */
-  #toolbar{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;left:8px;z-index:20;
+  #toolbar{transition:opacity .15s;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;left:8px;z-index:20;
            display:flex;align-items:center;gap:6px;padding:6px 8px;pointer-events:auto}
+  #toolbar.dragging{opacity:.18}
   #toolbar .brand{font-weight:900;font-size:15px;white-space:nowrap;color:#06283f}
   #toolbar .brand small{display:block;font-weight:800;font-size:10px;color:#234f6e}
   .seg{display:flex;background:#e3eef7;border-radius:10px;padding:3px;gap:3px}
@@ -688,7 +689,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-60">
+<meta name="live-factory-version" content="2026-12-27-pwa-61">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -819,7 +820,7 @@
 <canvas id="scene" aria-label="אולם מפעל תלת־ממדי"></canvas>
 
 <header id="toolbar" class="panel">
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 60</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 61</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -7638,6 +7639,7 @@ function pick(e){return pickLocal(localPoint(e));}
    when the browser cancels the pointer (pointercancel), so neither
    can leave a half-finished drag or an accidental placement behind. */
 function revertDrag(){
+  $('toolbar').classList.remove('dragging');
   if(!drag)return;
   var d=drag;drag=null;
   if(d.kind==='item'){
@@ -7734,7 +7736,7 @@ canvas.addEventListener('pointermove',function(e){
   if(gestureLock)return;
   if(!drag||e.pointerId!==drag.id)return;
   var lp=localPoint(e),dx=lp.x-drag.x,dy=lp.y-drag.y;
-  if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;
+  if(Math.abs(dx)+Math.abs(dy)>2){drag.moved=true;if(drag.kind==='item')$('toolbar').classList.add('dragging');}
   if(drag.kind==='look'){
     player.yaw-=dx*0.0042;
     player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch-dy*0.0042));
@@ -7758,6 +7760,7 @@ canvas.addEventListener('pointermove',function(e){
   drag.x=lp.x;drag.y=lp.y;
 });
 function endPointer(e,cancelled){
+  $('toolbar').classList.remove('dragging');
   var wasPinch=!!pinch;
   delete pointers[e.pointerId];
   if(pinch&&(String(e.pointerId)===pinch.ids[0]||String(e.pointerId)===pinch.ids[1]))

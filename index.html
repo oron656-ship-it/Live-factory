@@ -705,7 +705,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-27-pwa-95">
+<meta name="live-factory-version" content="2026-12-27-pwa-96">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -837,7 +837,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 95</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 96</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -6030,7 +6030,7 @@ WALLS[2].extras.push(sign2);
    axes themselves are subtle, thin and OFF by default (the prominent
    green alignment lines the user ordered removed do not return).
    The small corner axis indicator in the UI is always visible. */
-var originMarker=new THREE.Group();scene.add(originMarker);
+var originMarker=new THREE.Group();originMarker.visible=false;scene.add(originMarker); /* v96: no center circle */
 var oRing=new THREE.Mesh(new THREE.RingGeometry(0.14,0.2,36),
   new THREE.MeshBasicMaterial({color:0x4a7fb5,transparent:true,opacity:0.55,
     side:THREE.DoubleSide,depthWrite:false}));
@@ -6117,13 +6117,7 @@ function clonePorts(type,saved){
     pos:p.pos.slice(),dir:p.dir.slice()};});
 }
 function portMarkers(item){
-  item.ports.forEach(function(p){
-    var m=new THREE.Mesh(new THREE.SphereGeometry(0.055,14,10),
-      new THREE.MeshStandardMaterial({color:PORT_COLORS[p.type]||0xffffff,
-        emissive:PORT_COLORS[p.type]||0xffffff,emissiveIntensity:0.55,roughness:0.4}));
-    m.position.set(p.pos[0],p.pos[1],p.pos[2]);m.userData.itemId=item.id;m.userData.portMarker=true;
-    item.obj.add(m);
-  });
+  /* v96: connection data kept in item.ports; no visible ball markers */
 }
 /* warning triangle + gauge dial textures */
 function warningPlane(s){

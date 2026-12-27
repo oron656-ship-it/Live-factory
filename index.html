@@ -6682,11 +6682,12 @@ function buildCIP(){
 /* flush floor drainage channel segment: recessed channel, stainless frame,
    grating cover, chevrons showing the fall toward the outlet end */
 function buildChannel(len){
-  /* v94: restore the original dark floor-channel palette; keep current length and hit geometry */
+  /* v104: balanced industrial-metal palette; geometry and hit proxy unchanged */
   var g=new THREE.Group(),L=Math.max(1,Math.min(Math.max(HALL.w,HALL.d),Math.round(len||2)));
-  var bed=mat(0x16222e,0.75,0.4),outlet=mat(0x0e1822,0.8,0.3);
-  box(L,0.045,0.34,M.drainDark,0,0.022,0,g);             /* dark recessed surround */
-  box(L-0.06,0.05,0.22,bed,0,0.024,0,g);                 /* dark channel bed */
+  var surround=mat(0x7f909d,0.36,0.72);
+  var bed=mat(0x667985,0.58,0.48),outlet=mat(0x465762,0.7,0.35);
+  box(L,0.045,0.34,surround,0,0.022,0,g);                /* medium metallic surround */
+  box(L-0.06,0.05,0.22,bed,0,0.024,0,g);                 /* recessed mid-tone channel bed */
   [-0.155,0.155].forEach(function(z){box(L,0.055,0.05,M.steel,0,0.028,z,g);});
   [-L/2+0.025,L/2-0.025].forEach(function(x){box(0.05,0.055,0.34,M.steel,x,0.028,0,g);});
   for(var x=-L/2+0.16;x<L/2-0.08;x+=0.28)box(0.09,0.028,0.26,M.steel,x,0.052,0,g);

@@ -3,7 +3,6 @@
 
   var ACTIVE_DB = "live-factory-equipment-library";
    var STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
-  var LS_PREFIXES = ["live-factory-", "lf-"];
   var busy = false;
 
   function fail(message) { throw new Error("Backup restore: " + message); }
@@ -38,11 +37,15 @@
     data.localStorage.forEach(function (entry) {
       if (!Array.isArray(entry) || entry.length !== 2 ||
           typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
-          lsKeys.has(entry[0]) || entry[0] === "live-factory:editor-lease:v1" ||
-          !LS_PREFIXES.some(function (prefix) { return entry[0].indexOf(prefix) === 0; })) {
+          lsKeys.has(entry[0]) || entry[0] === "live-factory:editor-lease:v1") {
         fail("רשומת LocalStorage חסרה, כפולה או שייכת לאפליקציה אחרת.");
       }
       lsKeys.add(entry[0]);
+      if (entry[0] === "live-factory-stage0-layout-v1" ||
+          entry[0] === "live-factory-stage0-state-v1") {
+        try { JSON.parse(entry[1]); }
+        catch (_) { fail("נתוני המפעל ב־LocalStorage אינם JSON תקין: " + entry[0]); }
+      }
     });
 
     var keyPaths = {
@@ -68,6 +71,14 @@
     data.stores.equipment.forEach(function (item) {
       if (item.currentVersionId != null && item.currentVersionId !== "" && !ids.versions.has(item.currentVersionId)) {
         fail("הציוד מפנה לגרסה חסרה: " + item.id);
+      }
+      if (item.currentVersionId != null && item.currentVersionId !== "") {
+        var currentVersion = data.stores.versions.filter(function (version) {
+          return version.id === item.currentVersionId;
+        })[0];
+        if (currentVersion && currentVersion.equipmentId != null && currentVersion.equipmentId !== item.id) {
+          fail("הגרסה הנוכחית של הציוד משויכת לציוד אחר: " + item.id);
+        }
       }
       if (item.sourceId != null && item.sourceId !== "" && !ids.sources.has(item.sourceId)) {
         fail("הציוד מפנה למקור חסר: " + item.id);
@@ -201,8 +212,7 @@
     var remove = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (key && key !== "live-factory:editor-lease:v1" &&
-          LS_PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) remove.push(key);
+      if (key && key !== "live-factory:editor-lease:v1") remove.push(key);
     }
     remove.forEach(function (key) { localStorage.removeItem(key); });
     entries.forEach(function (entry) { localStorage.setItem(entry[0], entry[1]); });
@@ -252,8 +262,7 @@
     var actual = new Map();
     for (var j = 0; j < localStorage.length; j++) {
       var key = localStorage.key(j);
-      if (key && key !== "live-factory:editor-lease:v1" &&
-          LS_PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) {
+      if (key && key !== "live-factory:editor-lease:v1") {
         actual.set(key, localStorage.getItem(key));
       }
     }

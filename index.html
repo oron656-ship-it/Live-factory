@@ -5688,15 +5688,6 @@ three/build/three.module.js:
 */
 
 </script>
-<script src="./vendor/zip.min.js"></script>
-<script src="./js/backup-serializer.js"></script>
-<script src="./js/backup-archive.js"></script>
-<script src="./js/backup-integrity.js"></script>
-<script src="./js/backup-store.js"></script>
-<script src="./js/backup-snapshot.js"></script>
-<script src="./js/restore-staging.js"></script>
-<script src="./js/backup-manager.js"></script>
-<script src="./js/restore-manager.js"></script>
 <script>
 /* Cross-tab write coordination for the factory.
    Web Locks is preferred. A localStorage lease + BroadcastChannel is the
@@ -6133,18 +6124,6 @@ if(!window.__liveFactoryAccessReady){
   }).catch(function(error){
     var box=document.getElementById('errBox');
     if(box){box.textContent='לא ניתן לאבטח את מצב העריכה: '+(error&&error.message||error);box.style.display='block';}
-  });
-  return;
-}
-if(!window.__lfRecoveryChecked && window.LiveFactoryRestoreManager){
-  window.__lfRecoveryChecked=true;
-  window.LiveFactoryRestoreManager.checkRecovery().then(function(){
-    startFactory();
-  }).catch(function(error){
-    window.LiveFactoryWriteCoordinator.enterRecoveryMode(
-      'לא ניתן לאמת את מצב ההתאוששות. העבודה נחסמה: '+(error&&error.message||error)
-    );
-    startFactory();
   });
   return;
 }

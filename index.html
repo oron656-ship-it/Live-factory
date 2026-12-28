@@ -782,14 +782,13 @@
     if(applying)return;applying=true;
     var b=document.getElementById('updateBtn');
     if(b){b.disabled=true;b.textContent='מעדכן…';}
-    try{if(window.saveUiState)window.saveUiState();}catch(e){}
-    // If controllerchange never arrives (known iOS Safari quirk, or the
-    // waiting worker went redundant after a newer update), force it.
-    setTimeout(hardReload,2500);
+    Promise.resolve().then(function(){return window.saveUiState&&window.saveUiState();}).catch(function(){}).then(applyUpdateAfterSave);
+  }
+  function applyUpdateAfterSave(){
     if(remoteNewer&&!(registration&&registration.waiting)&&!waitingWorker){hardReload();return;}
     var go=function(reg){
       var w=(reg&&reg.waiting)||waitingWorker;
-      if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});return;}
+      if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});setTimeout(function(){window.location.reload();},10000);return;}
       if(reg&&reg.installing){
         var nw=reg.installing;
         nw.addEventListener('statechange',function(){
@@ -8870,6 +8869,7 @@ function saveUiState(){
     return Promise.resolve(false);
   }
 }
+window.saveUiState=saveUiState;
 function restoreUiState(){
   var data=null;
   try{data=JSON.parse(localStorage.getItem(STATE_KEY)||'null');}catch(e){}

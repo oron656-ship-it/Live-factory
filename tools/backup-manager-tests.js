@@ -144,6 +144,15 @@
         assert(rejected, "validation failure was ignored");
         assert(records.length === 1 && records[0].id === "last-good", "last good backup was changed");
       });
+      await test("foreign LocalStorage key in archive is rejected", async function () {
+        reset();
+        var saved = snapshot.localStorage;
+        snapshot.localStorage = [["evil-key", "x"]];
+        var rejected = false;
+        try { await window.LiveFactoryBackupManager.createBackup(); } catch (_) { rejected = true; }
+        snapshot.localStorage = saved;
+        assert(rejected, "foreign LocalStorage key was accepted");
+      });
       await test("retention cleanup failure preserves the newly validated backup", async function () {
         reset();
         for (var i = 0; i < 3; i++) {

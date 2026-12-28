@@ -5,7 +5,7 @@
     maxEntries: 100000,
     maxEntryBytes: 512 * 1024 * 1024,
     maxTotalBytes: 512 * 1024 * 1024,
-    maxArchiveBytes: 64 * 1024 * 1024,
+    maxArchiveBytes: 576 * 1024 * 1024,
     maxCompressionRatio: 1100
   });
 
@@ -97,6 +97,7 @@
       await writer.close();
       const result = await outputWriter.getData();
       if (!(result instanceof Blob) || result.size === 0) fail("ZIP writer returned an empty archive");
+      if (result.size > limits.maxArchiveBytes) fail("created archive exceeds the size limit for restore");
       return result;
     } catch (error) {
       try { await writer.close(); } catch (_) {}

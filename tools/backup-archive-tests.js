@@ -75,6 +75,16 @@
         assert(rejected, "entry size limit was not enforced");
       });
 
+      await test("create and open share the archive size limit", async function () {
+        assert(api.defaultLimits.maxArchiveBytes === 576 * 1024 * 1024, "archive limit mismatch");
+        let rejected = false;
+        try {
+          await api.create([{ path: "a.bin", blob: new Blob([new Uint8Array(100)]) }], zip,
+            { limits: { maxArchiveBytes: 10 } });
+        } catch (error) { rejected = /size limit/.test(error.message); }
+        assert(rejected, "created archive above restore limit was accepted");
+      });
+
       await test("rejects invalid input archive", async function () {
         let rejected = false;
         try { await api.open(new Blob(["not a zip"]), zip); } catch (error) { rejected = true; }

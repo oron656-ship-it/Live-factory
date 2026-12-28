@@ -235,8 +235,11 @@
     var localKeys = new Set();
     decoded.localStorage.forEach(function (entry) {
       if (!Array.isArray(entry) || entry.length !== 2 ||
-          typeof entry[0] !== "string" || typeof entry[1] !== "string" || localKeys.has(entry[0])) {
-        fail("רשומות LocalStorage בארכיון אינן תקינות.");
+          typeof entry[0] !== "string" || typeof entry[1] !== "string" || localKeys.has(entry[0]) ||
+          entry[0] === "live-factory:editor-lease:v1" ||
+          entry[0] === "live-factory:maintenance:v1" ||
+          !(entry[0].indexOf("live-factory-") === 0 || entry[0] === "lf-unlock-v79")) {
+        fail("רשומות LocalStorage בארכיון אינן תקינות או אינן שייכות ל-Live Factory.");
       }
       localKeys.add(entry[0]);
     });
@@ -311,7 +314,13 @@
         }).sort(function (a, b) {
           return String(b.createdAt).localeCompare(String(a.createdAt));
         });
+        var hasContent = function (item) {
+          if (!item.recordCounts) return true;
+          return Object.keys(item.recordCounts).some(function (key) { return item.recordCounts[key] > 0; });
+        };
+        var newestWithContent = regular.find(hasContent);
         for (var i = 3; i < regular.length; i++) {
+          if (newestWithContent && regular[i].id === newestWithContent.id) continue;
           try { await modules.store.deleteBackup(regular[i].id); }
           catch (error) { warnings.push("לא ניתן היה למחוק גיבוי ישן " + regular[i].id + ": " + error.message); }
         }

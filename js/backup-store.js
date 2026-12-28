@@ -33,10 +33,20 @@
         return;
       }
       let request;
+      let settled = false;
+      function finish(error, db) {
+        if (settled) {
+          if (db) { try { db.close(); } catch (_) {} }
+          return;
+        }
+        settled = true;
+        if (error) reject(error);
+        else resolve(db);
+      }
       try {
         request = global.indexedDB.open(DB_NAME, DB_VERSION);
       } catch (error) {
-        reject(error);
+        finish(error);
         return;
       }
       request.onupgradeneeded = function (event) {
@@ -59,13 +69,13 @@
       request.onsuccess = function () {
         const db = request.result;
         db.onversionchange = function () { db.close(); };
-        resolve(db);
+        finish(null, db);
       };
       request.onerror = function () {
-        reject(request.error || new Error("פתיחת מסד הגיבויים נכשלה."));
+        finish(request.error || new Error("פתיחת מסד הגיבויים נכשלה."));
       };
       request.onblocked = function () {
-        reject(new Error("מסד הגיבויים חסום על ידי לשונית אחרת. סגור חלונות אחרים ונסה שוב."));
+        finish(new Error("מסד הגיבויים חסום על ידי לשונית אחרת. סגור חלונות אחרים ונסה שוב."));
       };
     });
   }

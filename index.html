@@ -847,7 +847,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 115</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 116</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5691,6 +5691,17 @@ three/build/three.module.js:
 */
 
 </script>
+<script src="./vendor/zip.min.js"></script>
+<script>zip.configure({useWebWorkers:false});window.zipjs=zip;</script>
+<script src="./js/backup-serializer.js"></script>
+<script src="./js/backup-archive.js"></script>
+<script src="./js/backup-integrity.js"></script>
+<script src="./js/backup-snapshot.js"></script>
+<script src="./js/backup-store.js"></script>
+<script src="./js/backup-manager.js"></script>
+<script src="./js/restore-staging.js"></script>
+<script src="./js/backup-restore.js"></script>
+<script src="./js/backup-ui.js"></script>
 <script>
 /* Cross-tab write coordination for the factory.
    Web Locks is preferred. A localStorage lease + BroadcastChannel is the
@@ -6145,6 +6156,32 @@ if(!window.__liveFactoryAccessReady){
   }).catch(function(error){
     var box=document.getElementById('errBox');
     if(box){box.textContent='לא ניתן לאבטח את מצב העריכה: '+(error&&error.message||error);box.style.display='block';}
+  });
+  return;
+}
+if(!window.__liveFactoryRecoveryReady){
+  if(window.__liveFactoryRecoveryStarted)return;
+  window.__liveFactoryRecoveryStarted=true;
+  Promise.resolve().then(function(){
+    if(!window.LiveFactoryBackupRestore||typeof window.LiveFactoryBackupRestore.checkStartupRecovery!=='function'){
+      throw new Error('מנגנון התאוששות הגיבוי לא נטען.');
+    }
+    return window.LiveFactoryBackupRestore.checkStartupRecovery();
+  }).then(function(result){
+    if(result&&result.recovered){
+      alert('התאוששות אוטומטית הושלמה. המפעל הוחזר לגיבוי ההגנה.');
+      window.location.reload();
+      return;
+    }
+    window.__liveFactoryRecoveryReady=true;
+    startFactory();
+  }).catch(function(error){
+    var box=document.getElementById('errBox');
+    var message='הפעלת המפעל נעצרה כדי להגן על הנתונים: '+(error&&error.message||error);
+    if(box){box.textContent=message;box.style.display='block';}
+    if(window.LiveFactoryWriteCoordinator&&window.LiveFactoryWriteCoordinator.enterRecoveryMode){
+      window.LiveFactoryWriteCoordinator.enterRecoveryMode(message);
+    }
   });
   return;
 }

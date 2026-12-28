@@ -42,6 +42,20 @@
     ["ZipWriter", "ZipReader", "BlobWriter", "BlobReader"].forEach(function (key) {
       if (!zip || typeof zip[key] !== "function") fail("ZIP library API is incomplete: " + key);
     });
+    if (!global.__liveFactoryZipConfigured) {
+      try {
+        if (typeof zip.configure !== "function") fail("ZIP configure API is unavailable.");
+        var baseURI = global.document && global.document.baseURI
+          ? new URL("./vendor/", global.document.baseURI).href : undefined;
+        var configuration = { maxWorkers: 1, chunkSize: 262144 };
+        if (baseURI) configuration.baseURI = baseURI;
+        zip.configure(configuration);
+        global.__liveFactoryZipConfigured = true;
+      } catch (error) {
+        global.__liveFactoryZipError = error && error.message || String(error);
+        fail("local ZIP runtime configuration failed: " + global.__liveFactoryZipError);
+      }
+    }
   }
 
   async function create(entries, zip, options) {

@@ -770,7 +770,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-129">
+<meta name="live-factory-version" content="2026-12-29-pwa-130">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -910,7 +910,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 129</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 130</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -8149,6 +8149,10 @@ var LOCKED_SETTINGS=[
        return r.width>0&&r.left>=tr.left-1&&r.right<=tr.right+1&&r.top>=tr.top-1&&r.bottom<=tr.bottom+1;
      });
    }},
+  {id:'settingsPreview',he:'הגדרות כמו ההדמיה, עמודה אחת',ok:function(){var p=$('settingsPanel');return !!p&&!!$('settingsBtn')&&p.textContent.indexOf('יחידות מידה')>=0&&p.textContent.indexOf('גיבוי אוטומטי')>=0;}},
+  {id:'worldVisible',he:'תפריט עולם גלוי',ok:function(){return !!$('worldPanel')&&!!$('worldBtn');}},
+  {id:'updateManual',he:'עדכון רק בלחיצה',ok:function(){var b=$('updateBtn');return !!b&&b.textContent.indexOf('סיימתי, אפשר לעדכן')>=0;}},
+  {id:'backupPresent',he:'גיבוי ידני ואוטומטי',ok:function(){return !!window.LiveFactoryBackupManager;}},
   {id:'noGray',he:'אין אפור במסך',ok:function(){
      /* scene must cover the whole screen, no gray strip at any edge.
         If it does not, fix directly: re-sync rotation + resize, recheck. */

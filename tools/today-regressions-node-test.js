@@ -1,0 +1,30 @@
+// Regression lock v130: today's faults must not return. Run hourly + before publish.
+const fs=require('fs'),assert=require('assert'),p=__dirname+'/../';
+const html=fs.readFileSync(p+'index.html','utf8'),sw=fs.readFileSync(p+'sw.js','utf8');
+const ver=JSON.parse(fs.readFileSync(p+'version.json','utf8'));
+const ui=fs.readFileSync(p+'js/backup-ui.js','utf8');
+// menus not cut (rotated)
+for(const r of [/#app\.rotated #toolbar\{[^}]*overflow:visible/,/#app\.rotated #worldPanel\{max-height:calc\(var\(--rot-h/,/#app\.rotated #libraryScreen\{z-index:70;padding:calc\(var\(--rot-pad\)/])
+  assert(r.test(html),'rotated fit rule missing '+r);
+for(const id of ['settingsBtn','modeFree','worldPanel','settingsPanel','libraryScreen'])
+  assert(html.includes('id="'+id+'"'),'missing '+id);
+// settings as preview: one column, labels, no hall text
+assert(!/#settingsPanel[^}]*grid-template-columns:1fr 1fr/.test(html),'settings two columns');
+const sp=html.slice(html.indexOf('id="settingsPanel"'),html.indexOf('id="joy"'));
+for(const l of ['יחידות מידה','הצמדה לרשת','צירי רצפה','גיבוי אוטומטי','גיבוי ושחזור','ייבוא וייצוא'])
+  assert(sp.includes(l),'settings label '+l);
+assert(!sp.includes('ראשית (0,0)'),'hall text in settings');
+// removed clutter stays removed
+assert(!html.includes('id="saveState"')&&!html.includes('הוסף פריט בדיקה'),'clutter returned');
+// gray: scene covers, locked check present
+assert(html.includes("id:'noGray'")&&html.includes("id:'toolbarFit'")&&html.includes("id:'settingsPreview'"),'locked checks missing');
+assert(/html,body\{[^}]*background:#cfe0ee/.test(html),'body bg changed');
+// update: manual button, synced stamps, fresh version.json
+assert(html.includes('סיימתי, אפשר לעדכן'),'update button text');
+assert(html.includes(ver.version)&&sw.includes("VERSION='"+ver.version.split('-').pop()+"'"),'stamps out of sync');
+assert(/version\.json/.test(html),'version check missing');
+// backup: manual+auto conditions+MEGA+3
+assert(ui.includes('AUTO_MIN_GAP_MS = 10 * 60 * 1000'),'auto gap');
+assert(ui.includes('צור גיבוי מלא')||ui.includes('גיבוי מלא'),'manual backup');
+assert(ui.includes('MEGA'),'mega missing');
+console.log('today-regressions: PASS');

@@ -397,10 +397,7 @@
     try {
       var result = await global.LiveFactoryBackupRestore.checkStartupRecovery();
       releaseGate();
-      if (result && result.recovered) {
-        global.alert("התאוששות אוטומטית הושלמה. המפעל הוחזר לגיבוי ההגנה.");
-        global.location.reload();
-      }
+      // The main factory startup gate owns the reload after recovery.
     } catch (error) {
       gate.textContent = "נדרשת התאוששות של נתוני המפעל. העריכה נשארת חסומה להגנה על הנתונים. " +
         (error.message || error);

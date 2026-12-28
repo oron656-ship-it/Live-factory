@@ -44,3 +44,4 @@ assert(html.includes("id:'noWorld'"),'noWorld locked check missing');
 assert(html.includes('id="eventsKeyboard"')&&html.includes('readonly inputmode="none"'),'events landscape keyboard missing');
 assert(html.includes("id:'eventsKeyboardLandscape'"),'events keyboard locked check missing');
 assert((html.match(/data-kb=/g)||[]).length>=40,'keyboard keys missing');
+assert(html.includes('#eventsKeyboard{margin-top:8px;display:none;gap:5px;direction:ltr}'),'events keyboard direction must be ltr (keys not reversed)');

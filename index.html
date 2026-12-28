@@ -704,6 +704,12 @@
      --rot-pad on every side, so pad the screen back or its header and
      close button sit off-screen with no way out. */
   #app.rotated #libraryScreen{z-index:70;padding:calc(var(--rot-pad) + 14px)}
+  /* v126: world/settings panel max-height used 100cqh (the oversized
+     rotated app), so its lower rows ran past the physical screen.
+     Cap it to the visible rotated height: --rot-h minus 240px overscan,
+     the 64px top offset and a 12px bottom margin, so every row is
+     reachable by the panel's own scroll. Same size/design/colors. */
+  #app.rotated #worldPanel{max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
   #libraryScreen .libHead{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin:0 auto 12px}
   #libraryScreen h2{margin:0;font-size:22px}
   #libraryScreen .libSub{max-width:760px;margin:0 auto 12px;color:#a9c6de;font-size:14px;line-height:1.5}
@@ -725,7 +731,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-125">
+<meta name="live-factory-version" content="2026-12-29-pwa-126">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -865,7 +871,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 125</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 126</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -60,15 +60,23 @@
       if (entry.blob.size > limits.maxEntryBytes) fail("entry exceeds size limit: " + name);
       totalBytes += entry.blob.size;
       if (totalBytes > limits.maxTotalBytes) fail("archive exceeds total size limit");
-      const level = entry.compression === "store" || name.indexOf("blobs/") === 0 ? 0 : 6;
-      return { path: name, blob: entry.blob, level: level };
+      const store = entry.compression === "store" || name.indexOf("blobs/") === 0;
+      return {
+        path: name,
+        blob: entry.blob,
+        compressionMethod: store ? 0 : 8,
+        level: store ? 0 : 6
+      };
     });
 
     const outputWriter = new zip.BlobWriter("application/zip");
     const writer = new zip.ZipWriter(outputWriter);
     try {
       for (const entry of prepared) {
-        await writer.add(entry.path, new zip.BlobReader(entry.blob), { level: entry.level });
+        await writer.add(entry.path, new zip.BlobReader(entry.blob), {
+          compressionMethod: entry.compressionMethod,
+          level: entry.level
+        });
       }
       await writer.close();
       const result = await outputWriter.getData();

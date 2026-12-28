@@ -7,7 +7,7 @@ const ASSETS=[
   './',
   './index.html',
   './manifest.webmanifest',
-  './vendor/zip.min.js',
+  './vendor/zip-native.min.js',
   './js/backup-serializer.js',
   './js/backup-archive.js',
   './js/backup-integrity.js',

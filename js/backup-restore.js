@@ -1,0 +1,409 @@
+(function (global) {
+  "use strict";
+
+  var ACTIVE_DB = "live-factory-equipment-library";
+  var STAGING_DB = "live-factory-restore-staging-v1";
+  var STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
+  var LS_PREFIXES = ["live-factory-", "lf-"];
+  var busy = false;
+
+  function fail(message) { throw new Error("Backup restore: " + message); }
+  function modules() {
+    var c = global.LiveFactoryWriteCoordinator;
+    var store = global.LiveFactoryBackupStore;
+    var manager = global.LiveFactoryBackupManager;
+    var snapshot = global.LiveFactoryBackupSnapshot;
+    if (!c || !store || !manager || !snapshot || !c.canBackupRestore()) {
+      fail("שחזור זמין רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
+    }
+    return { coordinator: c, store: store, manager: manager, snapshot: snapshot };
+  }
+  function newId() {
+    return "restore-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  function makeError(message) { return new Error(message); }
+
+  function validateSnapshot(data) {
+    if (!data || !Array.isArray(data.localStorage) || !Array.isArray(data.storeNames) ||
+        !data.stores || data.storeNames.length !== STORES.length ||
+        STORES.some(function (name) { return data.storeNames.indexOf(name) === -1; })) {
+      fail("מבנה הגיבוי אינו מכיל את כל ששת Stores של הספרייה.");
+    }
+    var lsKeys = new Set();
+    data.localStorage.forEach(function (entry) {
+      if (!Array.isArray(entry) || entry.length !== 2 ||
+          typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
+          lsKeys.has(entry[0]) || entry[0] === "live-factory:editor-lease:v1" ||
+          !LS_PREFIXES.some(function (prefix) { return entry[0].indexOf(prefix) === 0; })) {
+        fail("רשומת LocalStorage חסרה, כפולה או שייכת לאפליקציה אחרת.");
+      }
+      lsKeys.add(entry[0]);
+    });
+
+    var keyPaths = {
+      equipment: "id", versions: "id", blobs: "id",
+      sources: "id", licenses: "id", meta: "key"
+    };
+    var ids = {};
+    var total = 0;
+    STORES.forEach(function (name) {
+      var rows = data.stores[name];
+      if (!Array.isArray(rows)) fail("חסר Store: " + name);
+      total += rows.length;
+      if (total > 200000) fail("מספר הרשומות חורג ממגבלת 200,000.");
+      ids[name] = new Set();
+      rows.forEach(function (record) {
+        var key = record && record[keyPaths[name]];
+        if (!record || typeof record !== "object" || typeof key !== "string" || !key ||
+            ids[name].has(key)) fail("מפתח חסר או כפול ב-Store " + name + ".");
+        ids[name].add(key);
+      });
+    });
+
+    data.stores.equipment.forEach(function (item) {
+      if (item.currentVersionId != null && item.currentVersionId !== "" && !ids.versions.has(item.currentVersionId)) {
+        fail("הציוד מפנה לגרסה חסרה: " + item.id);
+      }
+      if (item.sourceId != null && item.sourceId !== "" && !ids.sources.has(item.sourceId)) {
+        fail("הציוד מפנה למקור חסר: " + item.id);
+      }
+      if (item.licenseId != null && item.licenseId !== "" && !ids.licenses.has(item.licenseId)) {
+        fail("הציוד מפנה לרישיון חסר: " + item.id);
+      }
+    });
+    ["versions", "blobs"].forEach(function (name) {
+      data.stores[name].forEach(function (record) {
+        if (record.equipmentId != null && record.equipmentId !== "" && !ids.equipment.has(record.equipmentId)) {
+          fail("רשומת " + name + " מפנה לציוד חסר: " + record.id);
+        }
+      });
+    });
+    return { totalRecords: total, localStorageEntries: data.localStorage.length };
+  }
+
+  function createStoreSchema(db) {
+    if (!db.objectStoreNames.contains("equipment")) {
+      var equipment = db.createObjectStore("equipment", { keyPath: "id" });
+      equipment.createIndex("category", "category", { unique: false });
+      equipment.createIndex("origin", "origin", { unique: false });
+      equipment.createIndex("updatedAt", "updatedAt", { unique: false });
+    }
+    if (!db.objectStoreNames.contains("versions")) {
+      var versions = db.createObjectStore("versions", { keyPath: "id" });
+      versions.createIndex("equipmentId", "equipmentId", { unique: false });
+    }
+    if (!db.objectStoreNames.contains("blobs")) {
+      var blobs = db.createObjectStore("blobs", { keyPath: "id" });
+      blobs.createIndex("equipmentId", "equipmentId", { unique: false });
+    }
+    if (!db.objectStoreNames.contains("sources")) db.createObjectStore("sources", { keyPath: "id" });
+    if (!db.objectStoreNames.contains("licenses")) db.createObjectStore("licenses", { keyPath: "id" });
+    if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+  }
+
+  function openDatabase(name) {
+    return new Promise(function (resolve, reject) {
+      var request;
+      try { request = global.indexedDB.open(name, 1); }
+      catch (error) { reject(error); return; }
+      request.onupgradeneeded = function (event) {
+        try { createStoreSchema(event.target.result); }
+        catch (error) { try { request.transaction.abort(); } catch (_) {} reject(error); }
+      };
+      request.onsuccess = function () {
+        var db = request.result;
+        if (STORES.some(function (storeName) { return !db.objectStoreNames.contains(storeName); })) {
+          db.close();
+          reject(makeError("מסד הנתונים אינו מכיל את כל ה-Stores הנדרשים."));
+          return;
+        }
+        db.onversionchange = function () { db.close(); };
+        resolve(db);
+      };
+      request.onerror = function () { reject(request.error || makeError("פתיחת מסד הנתונים נכשלה.")); };
+      request.onblocked = function () { reject(makeError("מסד הנתונים חסום על ידי לשונית אחרת.")); };
+    });
+  }
+
+  function writeStores(dbName, data) {
+    return openDatabase(dbName).then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var transaction;
+        var settled = false;
+        function finish(error) {
+          if (settled) return;
+          settled = true;
+          try { db.close(); } catch (_) {}
+          if (error) reject(error);
+          else resolve(true);
+        }
+        try { transaction = db.transaction(STORES, "readwrite"); }
+        catch (error) { finish(error); return; }
+        transaction.oncomplete = function () { finish(null); };
+        transaction.onerror = function () { finish(transaction.error || makeError("כתיבת נתוני שחזור נכשלה.")); };
+        transaction.onabort = function () { finish(transaction.error || makeError("עסקת שחזור בוטלה.")); };
+        try {
+          STORES.forEach(function (name) {
+            var objectStore = transaction.objectStore(name);
+            objectStore.clear();
+            data.stores[name].forEach(function (record) { objectStore.put(record); });
+          });
+        } catch (error) {
+          try { transaction.abort(); } catch (_) {}
+          finish(error);
+        }
+      });
+    });
+  }
+
+  function readStores(dbName) {
+    return openDatabase(dbName).then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var result = {};
+        var transaction;
+        var settled = false;
+        function finish(error) {
+          if (settled) return;
+          settled = true;
+          try { db.close(); } catch (_) {}
+          if (error) reject(error);
+          else resolve(result);
+        }
+        try { transaction = db.transaction(STORES, "readonly"); }
+        catch (error) { finish(error); return; }
+        transaction.oncomplete = function () { finish(null); };
+        transaction.onerror = function () { finish(transaction.error || makeError("קריאת נתוני staging נכשלה.")); };
+        transaction.onabort = function () { finish(transaction.error || makeError("קריאת נתוני staging בוטלה.")); };
+        STORES.forEach(function (name) {
+          result[name] = [];
+          var request = transaction.objectStore(name).openCursor();
+          request.onsuccess = function () {
+            var cursor = request.result;
+            if (!cursor) return;
+            result[name].push(cursor.value);
+            cursor.continue();
+          };
+          request.onerror = function () {
+            try { transaction.abort(); } catch (_) {}
+            finish(request.error || makeError("קריאת Store נכשלה: " + name));
+          };
+        });
+      });
+    });
+  }
+
+  function applyLocalStorage(entries) {
+    var remove = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key && key !== "live-factory:editor-lease:v1" &&
+          LS_PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) remove.push(key);
+    }
+    remove.forEach(function (key) { localStorage.removeItem(key); });
+    entries.forEach(function (entry) { localStorage.setItem(entry[0], entry[1]); });
+  }
+
+  async function applySnapshot(data, coordinator) {
+    return coordinator.withOperationLock("restore:apply", async function () {
+      await writeStores(ACTIVE_DB, data);
+      applyLocalStorage(data.localStorage);
+      return true;
+    });
+  }
+
+  async function verifyActive(data) {
+    var actualStores = await readStores(ACTIVE_DB);
+    for (var i = 0; i < STORES.length; i++) {
+      var name = STORES[i];
+      if (actualStores[name].length !== data.stores[name].length) {
+        fail("אימות לאחר שחזור נכשל ב-Store " + name + ".");
+      }
+    }
+    var expected = new Map(data.localStorage);
+    var actual = new Map();
+    for (var j = 0; j < localStorage.length; j++) {
+      var key = localStorage.key(j);
+      if (key && key !== "live-factory:editor-lease:v1" &&
+          LS_PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) {
+        actual.set(key, localStorage.getItem(key));
+      }
+    }
+    if (expected.size !== actual.size) fail("אימות מפתחות LocalStorage נכשל.");
+    expected.forEach(function (value, key) {
+      if (actual.get(key) !== value) fail("אימות LocalStorage נכשל עבור " + key + ".");
+    });
+    return true;
+  }
+
+  async function loadProtectionSnapshot(id, modulesRef) {
+    var record = await modulesRef.store.getBackup(id);
+    if (!record || record.type !== "protection" || record.status !== "valid") {
+      fail("גיבוי ההגנה לפני השחזור חסר או אינו תקין.");
+    }
+    var verified = await modulesRef.manager.validateArchive(record.archive);
+    return verified.snapshot;
+  }
+
+  async function rollback(protectionSnapshot, coordinator, log, store) {
+    try {
+      validateSnapshot(protectionSnapshot);
+      await applySnapshot(protectionSnapshot, coordinator);
+      await verifyActive(protectionSnapshot);
+      log.status = "rolled_back";
+      log.lastCompletedStep = "rollback_verified";
+      log.updatedAt = new Date().toISOString();
+      await store.putRecovery(log);
+      return true;
+    } catch (error) {
+      log.status = "recovery_required";
+      log.error = String(error && error.message || error);
+      log.lastCompletedStep = "rollback_failed";
+      log.updatedAt = new Date().toISOString();
+      try { await store.putRecovery(log); } catch (_) {}
+      throw new Error("השחזור נכשל וגם החזרה למצב הקודם נכשלה. העבודה הרגילה חייבת להיעצר עד להתאוששות: " + log.error);
+    }
+  }
+
+  async function restoreArchive(archiveBlob, sourceLabel) {
+    if (busy) fail("פעולת שחזור אחרת כבר מתבצעת.");
+    var m = modules();
+    busy = true;
+    var restoreId = newId();
+    var protectionId = null;
+    var log = {
+      restoreId: restoreId,
+      status: "prepared",
+      source: sourceLabel || "file",
+      protectionBackupId: null,
+      stagingDatabase: STAGING_DB,
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastCompletedStep: "validation_pending",
+      error: null
+    };
+    var stageWritten = false;
+    try {
+      var validated = await m.manager.validateArchive(archiveBlob);
+      var targetSnapshot = validated.snapshot;
+      validateSnapshot(targetSnapshot);
+
+      var protection = await m.manager.createBackup({ type: "protection" });
+      protectionId = protection.backup.id;
+      log.protectionBackupId = protectionId;
+      log.updatedAt = new Date().toISOString();
+      log.lastCompletedStep = "protection_backup_valid";
+      await m.store.putRecovery(log);
+
+      var protectionSnapshot = await loadProtectionSnapshot(protectionId, m);
+      validateSnapshot(protectionSnapshot);
+
+      await writeStores(STAGING_DB, targetSnapshot);
+      stageWritten = true;
+      var stagedStores = await readStores(STAGING_DB);
+      STORES.forEach(function (name) {
+        if (stagedStores[name].length !== targetSnapshot.stores[name].length) {
+          fail("בדיקת staging נכשלה ב-Store " + name + ".");
+        }
+      });
+      log.status = "applying";
+      log.updatedAt = new Date().toISOString();
+      log.lastCompletedStep = "staging_verified";
+      await m.store.putRecovery(log);
+
+      await applySnapshot(targetSnapshot, m.coordinator);
+      log.status = "verifying";
+      log.updatedAt = new Date().toISOString();
+      log.lastCompletedStep = "active_data_applied";
+      await m.store.putRecovery(log);
+      await verifyActive(targetSnapshot);
+
+      log.status = "completed";
+      log.updatedAt = new Date().toISOString();
+      log.lastCompletedStep = "active_data_verified";
+      await m.store.putRecovery(log);
+      return { restoreId: restoreId, status: "completed", protectionBackupId: protectionId };
+    } catch (error) {
+      if (protectionId) {
+        try {
+          var protectionData = await loadProtectionSnapshot(protectionId, m);
+          await rollback(protectionData, m.coordinator, log, m.store);
+        } catch (rollbackError) {
+          throw rollbackError;
+        }
+      } else if (log.status === "prepared") {
+        log.status = "rolled_back";
+        log.error = String(error && error.message || error);
+        log.updatedAt = new Date().toISOString();
+        log.lastCompletedStep = "failed_before_mutation";
+        try { await m.store.putRecovery(log); } catch (_) {}
+      }
+      throw error;
+    } finally {
+      busy = false;
+      if (stageWritten) {
+        try { await deleteStagingDatabase(); } catch (_) {}
+      }
+    }
+  }
+
+  function deleteStagingDatabase() {
+    return new Promise(function (resolve, reject) {
+      var request;
+      try { request = global.indexedDB.deleteDatabase(STAGING_DB); }
+      catch (error) { reject(error); return; }
+      request.onsuccess = function () { resolve(true); };
+      request.onerror = function () { reject(request.error || makeError("ניקוי staging נכשל.")); };
+      request.onblocked = function () { reject(makeError("ניקוי staging חסום על ידי לשונית אחרת.")); };
+    });
+  }
+
+  async function restoreFromBackup(id) {
+    var m = modules();
+    var record = await m.store.getBackup(id);
+    if (!record || record.status !== "valid") fail("הגיבוי המקומי לא נמצא או אינו תקין.");
+    return restoreArchive(record.archive, "local:" + id);
+  }
+
+  async function restoreFromFile(file) {
+    if (!(file instanceof Blob)) fail("יש לבחור קובץ SIMLAB תקין.");
+    return restoreArchive(file, "file");
+  }
+
+  async function recoverPending() {
+    if (busy) fail("פעולת שחזור אחרת כבר מתבצעת.");
+    var m = modules();
+    var pending = (await m.store.listRecovery()).filter(function (record) {
+      return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
+    });
+    if (!pending.length) return { recovered: 0 };
+    busy = true;
+    var recovered = 0;
+    try {
+      for (var i = 0; i < pending.length; i++) {
+        var log = pending[i];
+        try {
+          var protection = await loadProtectionSnapshot(log.protectionBackupId, m);
+          await rollback(protection, m.coordinator, log, m.store);
+          recovered++;
+        } catch (error) {
+          log.status = "recovery_required";
+          log.error = String(error && error.message || error);
+          log.updatedAt = new Date().toISOString();
+          try { await m.store.putRecovery(log); } catch (_) {}
+          throw new Error("נדרשת התאוששות ידנית. לא ניתן לאשר שהמפעל חזר למצב תקין: " + log.error);
+        }
+      }
+      return { recovered: recovered };
+    } finally {
+      busy = false;
+    }
+  }
+
+  global.LiveFactoryBackupRestore = Object.freeze({
+    stagingDatabase: STAGING_DB,
+    validateSnapshot: validateSnapshot,
+    restoreFromBackup: restoreFromBackup,
+    restoreFromFile: restoreFromFile,
+    recoverPending: recoverPending
+  });
+})(window);

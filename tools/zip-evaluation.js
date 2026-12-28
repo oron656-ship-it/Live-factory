@@ -1,5 +1,5 @@
 const FFLATE_URL = "https://cdn.jsdelivr.net/npm/fflate@0.8.4/esm/browser.js";
-const ZIPJS_URL = "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.31.0/+esm";
+const ZIPJS_URL = "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.29.0/+esm";
 
 function makePayload(size, compressible) {
   const data = new Uint8Array(size);

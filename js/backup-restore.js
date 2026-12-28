@@ -415,6 +415,7 @@
     });
     if (!pending.length) {
       try { await deleteStagingDatabase(); } catch (_) {}
+      releaseMaintenance();
       return { recovered: 0 };
     }
     busy = true;

@@ -118,6 +118,30 @@
       assert(extra, "unreferenced binary was not rejected");
     });
 
+    await test("BigInt and root primitive values", async function () {
+      if (typeof BigInt === "function") {
+        const restored = await api.decode(api.encode({ value: BigInt("9007199254740993") }).payload, []);
+        assert(restored.value === BigInt("9007199254740993"), "BigInt changed");
+      }
+      const root = await api.decode(api.encode("root-string").payload, []);
+      assert(root === "root-string", "root primitive changed");
+    });
+
+    await test("rejects malformed primitive tokens and unsafe binary paths", async function () {
+      let tokenRejected = false;
+      try {
+        await api.decode({ format: api.format, version: api.version, root: { p: "string", v: 7 }, nodes: [] }, []);
+      } catch (error) { tokenRejected = /invalid string token/.test(error.message); }
+      assert(tokenRejected, "malformed string token was accepted");
+
+      let pathRejected = false;
+      try {
+        await api.decode({ format: api.format, version: api.version, root: { p: "null" }, nodes: [] },
+          [{ path: "../outside.bin", blob: new Blob(["x"]) }]);
+      } catch (error) { pathRejected = /invalid or duplicate binary/.test(error.message); }
+      assert(pathRejected, "unsafe binary path was accepted");
+    });
+
     await test("enforces binary size limit", async function () {
       let rejected = false;
       try { api.encode({ blob: new Blob(["12345"]) }, { maxBinaryBytes: 4 }); }

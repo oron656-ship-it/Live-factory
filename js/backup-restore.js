@@ -354,7 +354,12 @@
           var protectionData = await loadProtectionSnapshot(protectionId, m);
           await rollback(protectionData, m.coordinator, log, m.store);
         } catch (rollbackError) {
-          throw rollbackError;
+          log.status = "recovery_required";
+          log.error = String(rollbackError && rollbackError.message || rollbackError);
+          log.lastCompletedStep = "protection_restore_unavailable";
+          log.updatedAt = new Date().toISOString();
+          try { await m.store.putRecovery(log); } catch (_) {}
+          throw new Error("לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. יש לעצור עבודה עד להתאוששות: " + log.error);
         }
       } else if (log.status === "prepared") {
         log.status = "rolled_back";
@@ -401,7 +406,10 @@
     var pending = (await m.store.listRecovery()).filter(function (record) {
       return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
     });
-    if (!pending.length) return { recovered: 0 };
+    if (!pending.length) {
+      try { await deleteStagingDatabase(); } catch (_) {}
+      return { recovered: 0 };
+    }
     busy = true;
     var recovered = 0;
     try {
@@ -419,6 +427,7 @@
           throw new Error("נדרשת התאוששות ידנית. לא ניתן לאשר שהמפעל חזר למצב תקין: " + log.error);
         }
       }
+      try { await deleteStagingDatabase(); } catch (_) {}
       return { recovered: recovered };
     } finally {
       busy = false;

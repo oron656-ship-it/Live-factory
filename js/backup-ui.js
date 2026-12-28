@@ -76,7 +76,7 @@
       } catch (error) {
         lines.push("FAIL · " + name + " — " + (error && error.message || error));
       }
-      setMessage(lines.join("\\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+      setMessage(lines.join("\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
     }
     try {
       var m = modules();
@@ -154,14 +154,14 @@
       } else {
         lines.push("נמצאו כשלים. לא בוצע שחזור ולא שונו נתוני המפעל.");
       }
-      setMessage(lines.join("\\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+      setMessage(lines.join("\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
     } finally {
       if (stored) {
-        try { await modules().store.deleteBackup(backupId, { allowBuilding: true }); } catch (_) {}
+        try { if (m) await m.store.deleteBackup(backupId, { allowBuilding: true }); } catch (_) {}
       }
       if (staged) {
-        try { await modules().staging.setStatus(restoreId, "rolled_back"); } catch (_) {}
-        try { await modules().staging.clear(); } catch (_) {}
+        try { if (m) await m.staging.setStatus(restoreId, "rolled_back"); } catch (_) {}
+        try { if (m) await m.staging.clear(); } catch (_) {}
       }
       setBusy(false);
     }

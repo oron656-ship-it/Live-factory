@@ -91,8 +91,6 @@
 
     var integrityCore = { algorithm: modules.integrity.algorithm, entries: integrityEntries };
     var integrityHash = await modules.integrity.hashBlob(jsonBlob(integrityCore));
-    var versionMeta = global.document && global.document.querySelector
-      ? global.document.querySelector('meta[name="live-factory-version"]') : null;
     var manifest = {
       format: FORMAT,
       formatVersion: FORMAT_VERSION,
@@ -155,9 +153,12 @@
     var manifest = parsed.get("manifest.json");
     var integrityFile = parsed.get("integrity.json");
     var snapshot = parsed.get("factory.json");
-    var manifestBlob = actualBlobs.get("manifest.json");
     if (!manifest || manifest.format !== FORMAT || manifest.formatVersion !== FORMAT_VERSION ||
         manifest.payload !== "factory.json" || !manifest.integrityHash ||
+        manifest.integrityHash.algorithm !== modules.integrity.algorithm ||
+        typeof manifest.integrityHash.root !== "string" ||
+        !Array.isArray(manifest.libraryStores) || !manifest.recordCounts ||
+        !Array.isArray(manifest.localStorageKeys) ||
         !integrityFile || integrityFile.algorithm !== modules.integrity.algorithm ||
         !Array.isArray(integrityFile.entries) || !snapshot) {
       fail("קובץ SIMLAB חסר או בגרסה שאינה נתמכת.");
@@ -231,9 +232,11 @@
       }
       localKeys.add(entry[0]);
     });
-    if (!Array.isArray(manifest.localStorageKeys) ||
-        manifest.localStorageKeys.length !== localKeys.size ||
-        manifest.localStorageKeys.some(function (key) { return !localKeys.has(key); })) {
+    var manifestKeys = new Set(manifest.localStorageKeys);
+    if (manifest.localStorageKeys.some(function (key) { return typeof key !== "string"; }) ||
+        manifestKeys.size !== localKeys.size ||
+        manifestKeys.size !== manifest.localStorageKeys.length ||
+        Array.from(localKeys).some(function (key) { return !manifestKeys.has(key); })) {
       fail("רשימת מפתחות LocalStorage אינה תואמת לתוכן הגיבוי.");
     }
 

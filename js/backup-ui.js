@@ -237,22 +237,43 @@
   }
 
   async function startupRecovery() {
-    for (var attempt = 0; attempt < 40; attempt++) {
-      if (global.LiveFactoryWriteCoordinator &&
-          global.LiveFactoryWriteCoordinator.canBackupRestore()) break;
+    var gate = el("div", "בודק אם נדרשת התאוששות של נתוני המפעל…");
+    gate.id = "lf-startup-recovery-gate";
+    gate.dir = "rtl";
+    gate.style.cssText = "position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.94);color:#fff;text-align:center;font:700 16px/1.7 system-ui";
+    document.body.appendChild(gate);
+    function releaseGate() {
+      if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+    }
+    for (var attempt = 0; attempt < 60; attempt++) {
+      var coordinator = global.LiveFactoryWriteCoordinator;
+      if (coordinator && (coordinator.isEditor() || coordinator.canBackupRestore())) break;
       await new Promise(function (resolve) { global.setTimeout(resolve, 100); });
     }
-    if (!global.LiveFactoryWriteCoordinator ||
-        !global.LiveFactoryWriteCoordinator.canBackupRestore()) return;
+    var coordinator = global.LiveFactoryWriteCoordinator;
+    if (!coordinator || !coordinator.isEditor()) {
+      releaseGate();
+      return;
+    }
+    if (!coordinator.canBackupRestore()) {
+      // The approved fallback lease permits normal editing but disables backup and restore.
+      releaseGate();
+      return;
+    }
     try {
       var result = await global.LiveFactoryBackupRestore.recoverPending();
+      releaseGate();
       if (result.recovered) {
         global.alert("התאוששות אוטומטית הושלמה. המפעל הוחזר לגיבוי ההגנה.");
         global.location.reload();
       }
     } catch (error) {
-      global.alert("נדרשת התאוששות של המפעל. העריכה נחסמה להגנה על הנתונים. " +
-        (error.message || error));
+      gate.textContent = "נדרשת התאוששות של נתוני המפעל. העריכה נשארת חסומה להגנה על הנתונים. " +
+        (error.message || error);
+      gate.style.background = "rgba(55,12,18,.97)";
+      if (coordinator && typeof coordinator.enterRecoveryMode === "function") {
+        coordinator.enterRecoveryMode("נדרשת התאוששות. יש לפתור את מצב השחזור לפני חידוש העריכה.");
+      }
     }
   }
 

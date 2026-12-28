@@ -37,7 +37,9 @@
     data.localStorage.forEach(function (entry) {
       if (!Array.isArray(entry) || entry.length !== 2 ||
           typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
-          lsKeys.has(entry[0]) || entry[0] === "live-factory:editor-lease:v1") {
+          lsKeys.has(entry[0]) ||
+          !(entry[0].indexOf("live-factory-") === 0 || entry[0].indexOf("lf-") === 0) ||
+          entry[0] === "live-factory:editor-lease:v1") {
         fail("רשומת LocalStorage חסרה, כפולה או אינה שייכת לנתוני Live Factory.");
       }
       lsKeys.add(entry[0]);

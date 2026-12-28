@@ -550,6 +550,21 @@
   #app.rotated #toolbar .brand small{font-size:10px}
   #app.rotated #toolbar #saveState{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+  /* v122: settings button added in v121 made the open toolbar wider
+     than the rotated screen: settings clipped, view buttons hidden
+     behind the save text. Compact rotated toolbar only (same design,
+     not enlarged): smaller padding/font, save text capped, every
+     button fully visible and readable. */
+  #app.rotated #toolbar{gap:3px;padding:5px 6px}
+  #app.rotated #toolbarToggle{padding:0 8px;font-size:13px}
+  #app.rotated #toolbar .brand{font-size:13px}
+  #app.rotated #toolbar .brand small{font-size:8.5px}
+  #app.rotated #toolbar .seg{flex:0 0 auto;padding:2px;gap:2px}
+  #app.rotated #toolbar .seg button{padding:0 5px;font-size:12px;min-height:36px}
+  #app.rotated #toolbar .navBtns{flex:0 0 auto;gap:3px}
+  #app.rotated #toolbar .navBtn{padding:0 5px;font-size:12px;min-height:36px}
+  #app.rotated #toolbar #saveState{flex:0 1 56px;max-width:56px;font-size:10.5px}
+
   /* v46: small camera-align button above the joystick (approved).
      Aligns the camera straight wherever the user walked/turned.
      No other size/design change. */
@@ -719,7 +734,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-121">
+<meta name="live-factory-version" content="2026-12-28-pwa-122">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -859,7 +874,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 121</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 122</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -48,6 +48,7 @@
       }
       var request;
       var settledOpen = false;
+      var databaseWasAbsent = false;
       function finishOpen(error, db) {
         if (settledOpen) {
           if (db) { try { db.close(); } catch (_) {} }
@@ -57,13 +58,23 @@
         if (error) reject(error);
         else openReadTransaction(db);
       }
+      function resolveEmptyLibrary() {
+        if (settledOpen) return;
+        settledOpen = true;
+        var empty = {};
+        LIBRARY_STORES.forEach(function (name) { empty[name] = []; });
+        resolve({ stores: empty, totalRecords: 0 });
+      }
       try { request = global.indexedDB.open(LIBRARY_DB); }
       catch (error) { finishOpen(error); return; }
       request.onupgradeneeded = function () {
+        databaseWasAbsent = true;
         try { request.transaction.abort(); } catch (_) {}
-        finishOpen(new Error("ספריית הציוד אינה קיימת עדיין. לא נוצר DB חדש ולא שונתה הסכמה."));
       };
-      request.onerror = function () { finishOpen(request.error || new Error("פתיחת ספריית הציוד נכשלה.")); };
+      request.onerror = function () {
+        if (databaseWasAbsent) resolveEmptyLibrary();
+        else finishOpen(request.error || new Error("פתיחת ספריית הציוד נכשלה."));
+      };
       request.onblocked = function () { finishOpen(new Error("מסד ספריית הציוד חסום על ידי חלון אחר.")); };
       request.onsuccess = function () { finishOpen(null, request.result); };
       function openReadTransaction(db) {

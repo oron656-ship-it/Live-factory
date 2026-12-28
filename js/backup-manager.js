@@ -317,8 +317,13 @@
         }
       }
       if (type === "protection") {
-        var protectionWarnings = await pruneProtectionBackups(modules);
-        warnings = warnings.concat(protectionWarnings);
+        try {
+          var protectionWarnings = await pruneProtectionBackups(modules);
+          warnings = warnings.concat(protectionWarnings);
+        } catch (cleanupError) {
+          warnings.push("גיבוי ההגנה נשמר ואומת, אך ניקוי גיבויי הגנה ישנים נכשל: " +
+            (cleanupError && cleanupError.message || cleanupError));
+        }
       }
       return { backup: valid, warnings: warnings };
     } catch (error) {

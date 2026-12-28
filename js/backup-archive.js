@@ -64,12 +64,14 @@
       return { path: name, blob: entry.blob, level: level };
     });
 
-    const writer = new zip.ZipWriter(new zip.BlobWriter("application/zip"));
+    const outputWriter = new zip.BlobWriter("application/zip");
+    const writer = new zip.ZipWriter(outputWriter);
     try {
       for (const entry of prepared) {
         await writer.add(entry.path, new zip.BlobReader(entry.blob), { level: entry.level });
       }
-      const result = await writer.close();
+      await writer.close();
+      const result = await outputWriter.getData();
       if (!(result instanceof Blob) || result.size === 0) fail("ZIP writer returned an empty archive");
       return result;
     } catch (error) {

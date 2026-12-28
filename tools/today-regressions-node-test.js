@@ -47,3 +47,7 @@ assert((html.match(/data-kb=/g)||[]).length>=40,'keyboard keys missing');
 assert(html.indexOf('id="eventsCreateBtn"')<html.indexOf('id="eventsKeyboard"'),'create event button must stay visible above keyboard');
 assert(html.includes('#eventsPanel:has(#eventsKeyboard.open){overflow:hidden}'),'events panel must not scroll while typing');
 assert(html.includes('#eventsKeyboard{margin-top:8px;display:none;gap:5px;direction:ltr}'),'events keyboard direction must be ltr (keys not reversed)');
+
+// v136: whole keyboard fits, bottom row not cut
+assert(html.includes('grid-template-rows:repeat(5,minmax(0,1fr))'),'keyboard rows must shrink to fit panel');
+assert(html.includes('#app.rotated #eventsPanel:has(#eventsKeyboard.open)'),'rotated keyboard panel must use full visible height');

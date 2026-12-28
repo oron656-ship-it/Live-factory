@@ -38,6 +38,7 @@
   }
 
   function requireZipApi(zip) {
+    if (global.__liveFactoryZipError) fail("local ZIP runtime initialization failed: " + global.__liveFactoryZipError);
     ["ZipWriter", "ZipReader", "BlobWriter", "BlobReader"].forEach(function (key) {
       if (!zip || typeof zip[key] !== "function") fail("ZIP library API is incomplete: " + key);
     });

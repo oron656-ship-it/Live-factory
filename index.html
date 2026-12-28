@@ -5979,10 +5979,14 @@ three/build/three.module.js:
     writeLocalStorage: writeLocalStorage,
     flushWrites: flushWrites,
     assertNoWriteErrors: assertNoWriteErrors,
+    reportWriteFailure: function (key, error) {
+      errors.set(String(key), error || new Error("Unknown storage error"));
+    },
     canBackupRestore: canBackupRestore,
     isEditor: function () { return editor; },
     supportsWebLocks: function () { return supported; },
     releaseEditor: function () {
+      editor = false;
       if (releaseOwner) {
         var release = releaseOwner;
         releaseOwner = null;
@@ -7322,6 +7326,7 @@ function saveLayout(){
       rot:+i.obj.rotation.y.toFixed(3)};})};
     serialized=JSON.stringify(data);
   }catch(e){
+    window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+SAVE_KEY,e);
     saveEl.textContent='⚠ לא נשמר';saveEl.classList.add('dirty');
     return Promise.reject(e);
   }
@@ -8605,6 +8610,7 @@ function saveUiState(){
       return false;
     });
   }catch(e){
+    window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+STATE_KEY,e);
     var save=document.getElementById('saveState');
     if(save){save.textContent='⚠ מצב הממשק לא נשמר';save.classList.add('dirty');}
     return Promise.resolve(false);

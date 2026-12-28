@@ -115,15 +115,20 @@
         return { entry: entry, path: name, size: uncompressed };
       });
 
-      const extracted = [];
+      const onEntry = options && typeof options.onEntry === "function" ? options.onEntry : null;
+      const extracted = onEntry ? null : [];
       for (const item of metadata) {
         const blob = await item.entry.getData(new zip.BlobWriter("application/octet-stream"));
         if (!(blob instanceof Blob) || blob.size !== item.size) {
           fail("extracted entry size mismatch: " + item.path);
         }
-        extracted.push({ path: item.path, blob: blob, size: blob.size });
+        const result = { path: item.path, blob: blob, size: blob.size };
+        if (onEntry) await onEntry(result);
+        else extracted.push(result);
       }
-      return extracted;
+      return onEntry
+        ? metadata.map(function (item) { return { path: item.path, size: item.size }; })
+        : extracted;
     } finally {
       await reader.close();
     }

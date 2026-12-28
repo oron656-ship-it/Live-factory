@@ -16,7 +16,11 @@
     if (!c || !store || !manager || !snapshot || !c.canBackupRestore()) {
       fail("שחזור זמין רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
     }
-    return { coordinator: c, store: store, manager: manager, snapshot: snapshot };
+    return {
+      coordinator: c, store: store, manager: manager, snapshot: snapshot,
+      serializer: global.LiveFactoryBackupSerializer,
+      integrity: global.LiveFactoryBackupIntegrity
+    };
   }
   function newId() {
     return "restore-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
@@ -211,14 +215,38 @@
     });
   }
 
+  async function verifySnapshotContent(expectedData, actualStores) {
+    var expectedEncoded = modules().serializer.encode({
+      localStorage: expectedData.localStorage,
+      storeNames: STORES,
+      stores: expectedData.stores
+    }, { maxNodes: 200000, maxBinaryBytes: 512 * 1024 * 1024 });
+    var actualEncoded = modules().serializer.encode({
+      localStorage: expectedData.localStorage,
+      storeNames: STORES,
+      stores: actualStores
+    }, { maxNodes: 200000, maxBinaryBytes: 512 * 1024 * 1024 });
+    if (JSON.stringify(expectedEncoded.payload) !== JSON.stringify(actualEncoded.payload)) {
+      fail("תוכן הרשומות לאחר שחזור אינו זהה למקור.");
+    }
+    if (expectedEncoded.binaries.length !== actualEncoded.binaries.length) {
+      fail("מספר הקבצים הבינאריים לאחר שחזור אינו תואם.");
+    }
+    for (var i = 0; i < expectedEncoded.binaries.length; i++) {
+      var expectedBinary = expectedEncoded.binaries[i];
+      var actualBinary = actualEncoded.binaries[i];
+      if (expectedBinary.path !== actualBinary.path || expectedBinary.size !== actualBinary.size) {
+        fail("מבנה הקבצים הבינאריים לאחר שחזור אינו תואם.");
+      }
+      var expectedHash = await modules().integrity.hashBlob(expectedBinary.blob);
+      var actualHash = await modules().integrity.hashBlob(actualBinary.blob);
+      if (expectedHash.root !== actualHash.root) fail("תוכן בינארי שונה לאחר שחזור: " + expectedBinary.path);
+    }
+    return true;
+  }
+
   async function verifyActive(data) {
     var actualStores = await readStores(ACTIVE_DB);
-    for (var i = 0; i < STORES.length; i++) {
-      var name = STORES[i];
-      if (actualStores[name].length !== data.stores[name].length) {
-        fail("אימות לאחר שחזור נכשל ב-Store " + name + ".");
-      }
-    }
     var expected = new Map(data.localStorage);
     var actual = new Map();
     for (var j = 0; j < localStorage.length; j++) {
@@ -232,6 +260,7 @@
     expected.forEach(function (value, key) {
       if (actual.get(key) !== value) fail("אימות LocalStorage נכשל עבור " + key + ".");
     });
+    await verifySnapshotContent(data, actualStores);
     return true;
   }
 
@@ -297,14 +326,10 @@
       var protectionSnapshot = await loadProtectionSnapshot(protectionId, m);
       validateSnapshot(protectionSnapshot);
 
-      await writeStores(STAGING_DB, targetSnapshot);
       stageWritten = true;
+      await writeStores(STAGING_DB, targetSnapshot);
       var stagedStores = await readStores(STAGING_DB);
-      STORES.forEach(function (name) {
-        if (stagedStores[name].length !== targetSnapshot.stores[name].length) {
-          fail("בדיקת staging נכשלה ב-Store " + name + ".");
-        }
-      });
+      await verifySnapshotContent(targetSnapshot, stagedStores);
       log.status = "applying";
       log.updatedAt = new Date().toISOString();
       log.lastCompletedStep = "staging_verified";

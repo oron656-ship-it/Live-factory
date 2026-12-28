@@ -53,6 +53,7 @@
       sources: "id", licenses: "id", meta: "key"
     };
     var ids = {};
+    var recordsById = {};
     var total = 0;
     STORES.forEach(function (name) {
       var rows = data.stores[name];
@@ -60,11 +61,13 @@
       total += rows.length;
       if (total > 200000) fail("מספר הרשומות חורג ממגבלת 200,000.");
       ids[name] = new Set();
+      recordsById[name] = new Map();
       rows.forEach(function (record) {
         var key = record && record[keyPaths[name]];
         if (!record || typeof record !== "object" || typeof key !== "string" || !key ||
             ids[name].has(key)) fail("מפתח חסר או כפול ב-Store " + name + ".");
         ids[name].add(key);
+        recordsById[name].set(key, record);
       });
     });
 
@@ -73,9 +76,7 @@
         fail("הציוד מפנה לגרסה חסרה: " + item.id);
       }
       if (item.currentVersionId != null && item.currentVersionId !== "") {
-        var currentVersion = data.stores.versions.filter(function (version) {
-          return version.id === item.currentVersionId;
-        })[0];
+        var currentVersion = recordsById.versions.get(item.currentVersionId);
         if (currentVersion && currentVersion.equipmentId != null && currentVersion.equipmentId !== item.id) {
           fail("הגרסה הנוכחית של הציוד משויכת לציוד אחר: " + item.id);
         }
@@ -95,6 +96,24 @@
       });
     });
     return { totalRecords: total, localStorageEntries: data.localStorage.length };
+  }
+
+  async function checkStageSpace(snapshot, archiveSize) {
+    try {
+      if (!global.navigator.storage || typeof global.navigator.storage.estimate !== "function") return;
+      var estimate = await global.navigator.storage.estimate();
+      if (!estimate || !Number.isFinite(estimate.quota) || !Number.isFinite(estimate.usage)) return;
+      var available = Math.max(0, estimate.quota - estimate.usage);
+      var binaryBytes = Number.isFinite(snapshot.binaryBytes) ? snapshot.binaryBytes : 0;
+      var required = Math.max(10 * 1024 * 1024, Math.ceil(binaryBytes * 1.25) + archiveSize);
+      var reserve = Math.max(10 * 1024 * 1024, Math.ceil(required * 0.15));
+      if (available < required + reserve) {
+        fail("אין מספיק מקום פנוי לנתוני staging. לא בוצע שינוי במפעל.");
+      }
+    } catch (error) {
+      if (error && /^Backup restore:/.test(error.message || "")) throw error;
+      // Storage estimates are advisory on browsers that do not expose quota details.
+    }
   }
 
   function createStoreSchema(db) {
@@ -343,6 +362,7 @@
         : await m.manager.validateArchive(archiveBlob);
       var targetSnapshot = validated.snapshot;
       validateSnapshot(targetSnapshot);
+      await checkStageSpace(targetSnapshot, archiveBlob.size);
 
       releaseMaintenance = await m.coordinator.beginMaintenance();
       var protection = await m.manager.createBackup({ type: "protection" });
@@ -354,6 +374,7 @@
 
       var protectionSnapshot = await loadProtectionSnapshot(protectionId, m);
       validateSnapshot(protectionSnapshot);
+      await checkStageSpace(targetSnapshot, archiveBlob.size);
 
       stageWritten = true;
       await m.staging.begin(restoreId, {
@@ -400,6 +421,9 @@
           try { await m.store.putRecovery(log); } catch (_) {}
           try { await m.staging.setStatus(restoreId, "recovery_required", { error: log.error }); } catch (_) {}
           keepMaintenance = true;
+          m.coordinator.enterRecoveryMode(
+            "לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. העבודה ננעלה עד להתאוששות: " + log.error
+          );
           throw new Error("לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. יש לעצור עבודה עד להתאוששות: " + log.error);
         }
       } else if (log.status === "prepared") {

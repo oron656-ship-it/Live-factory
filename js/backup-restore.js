@@ -38,7 +38,7 @@
       if (!Array.isArray(entry) || entry.length !== 2 ||
           typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
           lsKeys.has(entry[0]) || entry[0] === "live-factory:editor-lease:v1") {
-        fail("רשומת LocalStorage חסרה, כפולה או מכילה את מפתח נעילת העריכה הזמני.");
+        fail("רשומת LocalStorage חסרה, כפולה או אינה שייכת לנתוני Live Factory.");
       }
       lsKeys.add(entry[0]);
       if (entry[0] === "live-factory-stage0-layout-v1" ||
@@ -232,10 +232,12 @@
   }
 
   function applyLocalStorage(entries) {
+    var targetKeys = new Set(entries.map(function (entry) { return entry[0]; }));
     var remove = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (key && key !== "live-factory:editor-lease:v1") remove.push(key);
+      var isFactoryKey = key && (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
+      if (isFactoryKey && !targetKeys.has(key)) remove.push(key);
     }
     remove.forEach(function (key) { localStorage.removeItem(key); });
     entries.forEach(function (entry) { localStorage.setItem(entry[0], entry[1]); });
@@ -282,17 +284,16 @@
   async function verifyActive(data) {
     var actualStores = await readStores(ACTIVE_DB);
     var expected = new Map(data.localStorage);
-    var actual = new Map();
+    expected.forEach(function (value, key) {
+      if (localStorage.getItem(key) !== value) fail("אימות LocalStorage נכשל עבור " + key + ".");
+    });
     for (var j = 0; j < localStorage.length; j++) {
       var key = localStorage.key(j);
-      if (key && key !== "live-factory:editor-lease:v1") {
-        actual.set(key, localStorage.getItem(key));
+      var isFactoryKey = key && (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
+      if (isFactoryKey && !expected.has(key)) {
+        fail("נמצא מפתח Live Factory שלא נכלל בגיבוי: " + key + ".");
       }
     }
-    if (expected.size !== actual.size) fail("אימות מפתחות LocalStorage נכשל.");
-    expected.forEach(function (value, key) {
-      if (actual.get(key) !== value) fail("אימות LocalStorage נכשל עבור " + key + ".");
-    });
     await verifySnapshotContent(data, actualStores);
     return true;
   }

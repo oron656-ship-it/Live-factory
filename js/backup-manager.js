@@ -3,6 +3,12 @@
 
   var FORMAT = "LIVE-FACTORY-SIMLAB";
   var FORMAT_VERSION = 1;
+  var INTERNAL_ARCHIVE_LIMITS = Object.freeze({
+    maxEntryBytes: 512 * 1024 * 1024,
+    maxTotalBytes: 512 * 1024 * 1024,
+    maxArchiveBytes: 576 * 1024 * 1024,
+    maxCompressionRatio: 1100
+  });
   var busy = false;
 
   function fail(message) {
@@ -129,12 +135,13 @@
     };
   }
 
-  async function verifyArchive(archiveBlob, modules) {
+  async function verifyArchive(archiveBlob, modules, openLimits) {
     var parsed = new Map();
     var actualBlobs = new Map();
     var binaryEntries = [];
     var seen = new Set();
     var metadata = await modules.archive.open(archiveBlob, global.zipjs || global.zip, {
+      limits: openLimits || undefined,
       onEntry: async function (entry) {
         if (seen.has(entry.path)) fail("רשומת ארכיון כפולה: " + entry.path);
         seen.add(entry.path);
@@ -293,7 +300,7 @@
           !(await modules.integrity.verifyBlob(storedRecord.archive, created.archiveDigest))) {
         fail("הגיבוי הזמני שנכתב ל־IndexedDB לא עבר בדיקת קריאה חוזרת.");
       }
-      await verifyArchive(storedRecord.archive, modules);
+      await verifyArchive(storedRecord.archive, modules, INTERNAL_ARCHIVE_LIMITS);
       var valid = await modules.store.markBackupValid(recordId, created.archiveDigest);
       backupValidated = true;
       var warnings = [];
@@ -324,6 +331,11 @@
     return verifyArchive(archiveBlob, modules);
   }
 
+  async function validateStoredBackup(archiveBlob) {
+    var modules = dependencies();
+    return verifyArchive(archiveBlob, modules, INTERNAL_ARCHIVE_LIMITS);
+  }
+
   async function exportBackup(id) {
     var modules = dependencies();
     var record = await modules.store.getBackup(id);
@@ -333,7 +345,7 @@
     if (!(await modules.integrity.verifyBlob(record.archive, record.integrity))) {
       fail("בדיקת checksum של הגיבוי המקומי נכשלה.");
     }
-    await verifyArchive(record.archive, modules);
+    await verifyArchive(record.archive, modules, INTERNAL_ARCHIVE_LIMITS);
     return {
       blob: record.archive,
       filename: "live-factory-" + String(record.createdAt).replace(/[:.]/g, "-") + ".simlab"
@@ -345,6 +357,7 @@
     formatVersion: FORMAT_VERSION,
     createBackup: createBackup,
     validateArchive: validateArchive,
+    validateStoredBackup: validateStoredBackup,
     exportBackup: exportBackup
   });
 })(window);

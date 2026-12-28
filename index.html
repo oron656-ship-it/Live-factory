@@ -6127,6 +6127,18 @@ if(!window.__liveFactoryAccessReady){
   });
   return;
 }
+if(!window.__lfRecoveryChecked && window.LiveFactoryRestoreManager){
+  window.__lfRecoveryChecked=true;
+  window.LiveFactoryRestoreManager.checkRecovery().then(function(){
+    startFactory();
+  }).catch(function(error){
+    window.LiveFactoryWriteCoordinator.enterRecoveryMode(
+      'לא ניתן לאמת את מצב ההתאוששות. העבודה נחסמה: '+(error&&error.message||error)
+    );
+    startFactory();
+  });
+  return;
+}
 window.__liveFactoryStarted=true;
 var errBox=document.getElementById('errBox');
 var lastErrMsg='';

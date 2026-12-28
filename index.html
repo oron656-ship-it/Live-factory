@@ -5689,9 +5689,165 @@ three/build/three.module.js:
 
 </script>
 <script>
+/* Cross-tab write coordination for the factory.
+   One tab owns editing; every persistent mutation shares one Web Lock. */
+(function (global) {
+  "use strict";
+  var OWNER_LOCK = "live-factory:editor-owner:v1";
+  var WRITE_LOCK = "live-factory:data-mutation:v1";
+  var supported = !!(navigator.locks && typeof navigator.locks.request === "function");
+  var editor = false;
+  var releaseOwner = null;
+  var pending = new Set();
+  var errors = new Map();
+  var overlay = null;
+
+  function showReadOnly() {
+    var app = document.getElementById("app");
+    if (app) app.style.pointerEvents = "none";
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "lf-readonly-overlay";
+      overlay.dir = "rtl";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.88);color:#fff;text-align:center;font:700 17px/1.6 system-ui;pointer-events:auto";
+      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לעריכה בלשונית אחרת</div><div>הלשונית הזו במצב קריאה בלבד כדי למנוע דריסת נתונים. סגור אותה או חזור ללשונית העריכה.</div></div>';
+      document.body.appendChild(overlay);
+    }
+  }
+
+  function showNoLocksWarning() {
+    var status = document.getElementById("saveState");
+    if (status) {
+      status.textContent = "⚠ נעילה בין לשוניות אינה נתמכת — גיבוי ושחזור מושבתים";
+      status.classList.add("dirty");
+      status.title = "הדפדפן אינו תומך ב-Web Locks. שמירה רגילה ממשיכה, אך גיבוי ושחזור חסומים.";
+    }
+  }
+
+  function acquireEditor() {
+    if (!supported) {
+      editor = true;
+      showNoLocksWarning();
+      return Promise.resolve({ supported: false, editor: true, backupRestoreAllowed: false });
+    }
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish(value) {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      }
+      try {
+        navigator.locks.request(OWNER_LOCK, { mode: "exclusive", ifAvailable: true }, function (lock) {
+          if (!lock) {
+            editor = false;
+            showReadOnly();
+            finish({ supported: true, editor: false, backupRestoreAllowed: false });
+            return;
+          }
+          editor = true;
+          finish({ supported: true, editor: true, backupRestoreAllowed: true });
+          return new Promise(function (release) { releaseOwner = release; });
+        }).catch(function () {
+          editor = false;
+          showReadOnly();
+          finish({ supported: true, editor: false, backupRestoreAllowed: false });
+        });
+      } catch (_) {
+        editor = false;
+        showReadOnly();
+        finish({ supported: true, editor: false, backupRestoreAllowed: false });
+      }
+    });
+  }
+
+  function withWriteLock(key, task) {
+    if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
+    if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
+    var run = function () {
+      return Promise.resolve().then(task).then(function (value) {
+        errors.delete(String(key));
+        return value;
+      }, function (error) {
+        errors.set(String(key), error || new Error("Unknown storage error"));
+        throw error;
+      });
+    };
+    var promise;
+    try {
+      promise = supported
+        ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run)
+        : run();
+    } catch (error) {
+      promise = Promise.reject(error);
+      errors.set(String(key), error);
+    }
+    pending.add(promise);
+    promise.then(function () { pending.delete(promise); }, function () { pending.delete(promise); });
+    return promise;
+  }
+
+  function writeLocalStorage(key, value) {
+    return withWriteLock("localStorage:" + key, function () {
+      localStorage.setItem(key, value);
+    });
+  }
+
+  async function flushWrites() {
+    while (pending.size) {
+      await Promise.allSettled(Array.from(pending));
+    }
+    if (errors.size) {
+      var first = errors.entries().next().value;
+      throw new Error("שמירה קודמת נכשלה (" + first[0] + "): " +
+        (first[1] && first[1].message || "שגיאה לא ידועה"));
+    }
+    return true;
+  }
+
+  function canBackupRestore() {
+    return supported && editor;
+  }
+
+  global.LiveFactoryWriteCoordinator = Object.freeze({
+    acquireEditor: acquireEditor,
+    withWriteLock: withWriteLock,
+    writeLocalStorage: writeLocalStorage,
+    flushWrites: flushWrites,
+    canBackupRestore: canBackupRestore,
+    isEditor: function () { return editor; },
+    supportsWebLocks: function () { return supported; },
+    releaseEditor: function () {
+      if (releaseOwner) {
+        var release = releaseOwner;
+        releaseOwner = null;
+        release();
+      }
+    }
+  });
+
+  global.addEventListener("pagehide", function () {
+    if (releaseOwner) {
+      var release = releaseOwner;
+      releaseOwner = null;
+      release();
+    }
+  });
+})(window);
+
 function startFactory(){
 "use strict";
 if(window.__liveFactoryStarted)return;   /* never register listeners twice */
+if(!window.__liveFactoryAccessReady){
+  window.__liveFactoryAccessReady=true;
+  window.LiveFactoryWriteCoordinator.acquireEditor().then(function(){
+    startFactory();
+  }).catch(function(error){
+    var box=document.getElementById('errBox');
+    if(box){box.textContent='לא ניתן לאבטח את מצב העריכה: '+(error&&error.message||error);box.style.display='block';}
+  });
+  return;
+}
 window.__liveFactoryStarted=true;
 var errBox=document.getElementById('errBox');
 var lastErrMsg='';

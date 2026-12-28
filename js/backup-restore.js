@@ -321,6 +321,14 @@
     var releaseMaintenance = null;
     var keepMaintenance = false;
     try {
+      var recoveryRecords = await m.store.listRecovery();
+      if (recoveryRecords.some(function (record) {
+        return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
+      })) fail("קיים שחזור קודם שלא הושלם. יש לבצע התאוששות לפני שחזור נוסף.");
+      var priorStage = await m.staging.getMeta("session");
+      if (priorStage && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(priorStage.status) !== -1) {
+        fail("קיים staging קודם שלא הושלם. יש לבצע התאוששות לפני שחזור נוסף.");
+      }
       var validated = await m.manager.validateArchive(archiveBlob);
       var targetSnapshot = validated.snapshot;
       validateSnapshot(targetSnapshot);
@@ -418,24 +426,25 @@
     var m = modules();
     var releaseMaintenance = await m.coordinator.beginMaintenance();
     var keepMaintenance = false;
-    var pending = (await m.store.listRecovery()).filter(function (record) {
-      return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
-    });
-    if (!pending.length) {
-      var session = await m.staging.getMeta("session");
-      if (session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1) {
-        keepMaintenance = true;
-        throw new Error("נמצא staging פעיל ללא יומן התאוששות תואם. העבודה נשארת חסומה כדי למנוע דריסת נתונים.");
-      }
-      if (session) {
-        try { await m.staging.clear(); } catch (_) {}
-      }
-      releaseMaintenance();
-      return { recovered: 0 };
-    }
-    busy = true;
-    var recovered = 0;
+    var ownsBusy = false;
     try {
+      var pending = (await m.store.listRecovery()).filter(function (record) {
+        return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
+      });
+      if (!pending.length) {
+        var session = await m.staging.getMeta("session");
+        if (session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1) {
+          keepMaintenance = true;
+          throw new Error("נמצא staging פעיל ללא יומן התאוששות תואם. העבודה נשארת חסומה כדי למנוע דריסת נתונים.");
+        }
+        if (session) {
+          try { await m.staging.clear(); } catch (_) {}
+        }
+        return { recovered: 0 };
+      }
+      busy = true;
+      ownsBusy = true;
+      var recovered = 0;
       for (var i = 0; i < pending.length; i++) {
         var log = pending[i];
         try {
@@ -447,6 +456,7 @@
           log.error = String(error && error.message || error);
           log.updatedAt = new Date().toISOString();
           try { await m.store.putRecovery(log); } catch (_) {}
+          try { await m.staging.setStatus(log.restoreId, "recovery_required", { error: log.error }); } catch (_) {}
           keepMaintenance = true;
           throw new Error("נדרשת התאוששות ידנית. לא ניתן לאשר שהמפעל חזר למצב תקין: " + log.error);
         }
@@ -454,7 +464,7 @@
       try { await m.staging.clear(); } catch (_) {}
       return { recovered: recovered };
     } finally {
-      busy = false;
+      if (ownsBusy) busy = false;
       if (!keepMaintenance) releaseMaintenance();
     }
   }

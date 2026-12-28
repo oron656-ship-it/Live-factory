@@ -528,9 +528,6 @@
       fail("מודולי ההתאוששות לא נטענו. לא ניתן לאמת אם קיים שחזור קודם שלא הושלם.");
     }
     if (coordinator.canBackupRestore()) return recoverPending();
-    if (coordinator.supportsWebLocks && coordinator.supportsWebLocks()) {
-      fail("לא ניתן לאמת בעלות על לשונית העריכה לפני בדיקת התאוששות.");
-    }
     if (!global.indexedDB) return { recovered: 0, backupRestoreUnavailable: true };
     var results = await Promise.all([store.peekRecovery(), staging.peekSession()]);
     var pending = results[0].some(function (record) {
@@ -539,9 +536,13 @@
     var session = results[1];
     var activeStage = session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1;
     if (pending || activeStage) {
-      fail("נמצא שחזור קודם שלא הושלם, אך הדפדפן אינו תומך ב-Web Locks. המפעל נשאר חסום עד שניתן יהיה לבצע התאוששות בטוחה.");
+      fail("נמצא שחזור קודם שלא הושלם. יש להמתין ללשונית העריכה או לפתוח את המפעל בדפדפן התומך ב-Web Locks כדי לבצע התאוששות בטוחה.");
     }
-    return { recovered: 0, backupRestoreUnavailable: true };
+    return {
+      recovered: 0,
+      backupRestoreUnavailable: !(coordinator.supportsWebLocks && coordinator.supportsWebLocks()),
+      readOnly: !(coordinator.isEditor && coordinator.isEditor())
+    };
   }
 
   global.LiveFactoryBackupRestore = Object.freeze({

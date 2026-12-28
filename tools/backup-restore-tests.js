@@ -40,10 +40,10 @@
       var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }
       assert(rejected, "orphan blob accepted");
     });
-    test("accepts raw LocalStorage keys outside the Live Factory prefix", function () {
-      var data = Object.assign({}, base, { localStorage: [["other-origin-key", "raw-value"]] });
-      var result = api.validateSnapshot(data);
-      assert(result.localStorageEntries === 1, "unprefixed origin key was not preserved");
+    test("rejects LocalStorage keys belonging to another app", function () {
+      var data = Object.assign({}, base, { localStorage: [["simulation-lab-layout", "raw-value"]] });
+      var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }
+      assert(rejected, "another app's LocalStorage key was accepted");
     });
     test("rejects the transient editor lease key in a snapshot", function () {
       var data = Object.assign({}, base, { localStorage: [["live-factory:editor-lease:v1", "temporary"]] });

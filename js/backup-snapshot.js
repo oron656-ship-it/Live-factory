@@ -25,6 +25,8 @@
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
       if (key === null || key === FALLBACK_LEASE_KEY || key === MAINTENANCE_KEY) continue;
+      var isFactoryKey = key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0;
+      if (!isFactoryKey) continue;
       var value = localStorage.getItem(key);
       if (value === null) fail("LocalStorage changed during snapshot.");
       entries.push([key, value]);

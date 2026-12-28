@@ -6042,6 +6042,12 @@ three/build/three.module.js:
     return true;
   }
 
+  function enterRecoveryMode(reason) {
+    editor = false;
+    stopFallbackHeartbeat();
+    showReadOnly(reason || "נדרש שחזור נתונים. העבודה נחסמה כדי למנוע דריסת מידע.");
+  }
+
   global.LiveFactoryWriteCoordinator = Object.freeze({
     acquireEditor: acquireEditor,
     withWriteLock: withWriteLock,
@@ -6049,6 +6055,7 @@ three/build/three.module.js:
     writeLocalStorage: writeLocalStorage,
     flushWrites: flushWrites,
     assertNoWriteErrors: assertNoWriteErrors,
+    enterRecoveryMode: enterRecoveryMode,
     reportWriteFailure: function (key, error) {
       errors.set(String(key), error || new Error("Unknown storage error"));
     },

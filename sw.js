@@ -15,7 +15,6 @@ const ASSETS=[
   './js/backup-snapshot.js',
   './js/restore-staging.js',
   './js/backup-manager.js',
-  './js/restore-manager.js',
   './js/backup-restore.js',
   './js/backup-ui.js'
 ];

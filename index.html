@@ -6045,6 +6045,7 @@ three/build/three.module.js:
     if (typeof task !== "function") return Promise.reject(new TypeError("Operation task must be a function."));
     try {
       return navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, function () {
+        if (!editor) throw new Error("Editor ownership was lost before the operation lock was acquired.");
         return Promise.resolve().then(task);
       });
     } catch (error) {

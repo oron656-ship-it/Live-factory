@@ -5707,6 +5707,8 @@ three/build/three.module.js:
   var errors = new Map();
   var overlay = null;
   var fallbackTimer = null;
+  var fallbackWatchTimer = null;
+  var fallbackClaimPending = false;
   var channel = null;
   var tabId = makeTabId();
   var claimStartedAt = 0;
@@ -5818,24 +5820,29 @@ three/build/three.module.js:
   }
 
   function acquireFallbackEditor() {
+    if (fallbackClaimPending) {
+      return Promise.resolve({ supported: false, editor: editor, backupRestoreAllowed: false, fallback: true, pending: true });
+    }
+    fallbackClaimPending = true;
     return new Promise(function (resolve) {
+      function finish(value) {
+        fallbackClaimPending = false;
+        resolve(value);
+      }
       var existing;
       try {
         existing = readLease();
         if (leaseIsLive(existing) && existing.owner !== tabId) {
           showReadOnly("לשונית אחרת מחזיקה בהרשאת העריכה. סגור אותה כדי לערוך כאן.");
-          resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
           return;
         }
         claimStartedAt = Date.now();
         writeLease(Date.now() + LEASE_TTL);
-        if (!channel && typeof global.BroadcastChannel === "function") {
-          channel = new BroadcastChannel("live-factory-editor-coordination-v1");
-        }
         announce({ type: "claim", owner: tabId, startedAt: claimStartedAt });
       } catch (_) {
-        showReadOnly("לא ניתן להפעיל מנגנון נעילה חלופי (אחסון מקומי או BroadcastChannel חסומים). לא ניתן לערוך בבטחה בלשונית זו.");
-        resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true, error: true });
+        showReadOnly("לא ניתן להפעיל מנגנון נעילה חלופי (אחסון מקומי חסום). לא ניתן לערוך בבטחה בלשונית זו.");
+        finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true, error: true });
         return;
       }
 
@@ -5843,16 +5850,26 @@ three/build/three.module.js:
         var current = readLease();
         if (!current || current.owner !== tabId || !leaseIsLive(current)) {
           showReadOnly("לשונית אחרת קיבלה את הרשאת העריכה. לשונית זו במצב קריאה בלבד.");
-          resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
           return;
         }
         editor = true;
         showEditor();
         showNoLocksWarning();
         startFallbackHeartbeat();
-        resolve({ supported: false, editor: true, backupRestoreAllowed: false, fallback: true });
+        finish({ supported: false, editor: true, backupRestoreAllowed: false, fallback: true });
       }, CLAIM_SETTLE_MS);
     });
+  }
+
+  function startFallbackWatcher() {
+    if (supported || fallbackWatchTimer !== null) return;
+    fallbackWatchTimer = global.setInterval(function () {
+      if (editor || fallbackClaimPending || document.visibilityState === "hidden") return;
+      if (!leaseIsLive(readLease())) {
+        acquireFallbackEditor().catch(function () {});
+      }
+    }, 3000);
   }
 
   function onStorage(event) {
@@ -6003,6 +6020,7 @@ three/build/three.module.js:
       channel.addEventListener("message", onBroadcast);
     } catch (_) { channel = null; }
   }
+  startFallbackWatcher();
   global.addEventListener("pagehide", function () {
     disposed = true;
     editor = false;

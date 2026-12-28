@@ -5690,19 +5690,60 @@ three/build/three.module.js:
 </script>
 <script>
 /* Cross-tab write coordination for the factory.
-   One tab owns editing; every persistent mutation shares one Web Lock. */
+   Web Locks is preferred. A localStorage lease + BroadcastChannel is the
+   best-effort fallback when Web Locks is unavailable. */
 (function (global) {
   "use strict";
   var OWNER_LOCK = "live-factory:editor-owner:v1";
   var WRITE_LOCK = "live-factory:data-mutation:v1";
+  var FALLBACK_KEY = "live-factory:editor-lease:v1";
+  var LEASE_TTL = 8000;
+  var HEARTBEAT_MS = 2500;
+  var CLAIM_SETTLE_MS = 350;
   var supported = !!(navigator.locks && typeof navigator.locks.request === "function");
   var editor = false;
   var releaseOwner = null;
   var pending = new Set();
   var errors = new Map();
   var overlay = null;
+  var fallbackTimer = null;
+  var channel = null;
+  var tabId = makeTabId();
+  var claimStartedAt = 0;
+  var disposed = false;
 
-  function showReadOnly() {
+  function makeTabId() {
+    try {
+      if (global.crypto && typeof global.crypto.randomUUID === "function") return global.crypto.randomUUID();
+    } catch (_) {}
+    return "tab-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  }
+
+  function readLease() {
+    try {
+      var raw = localStorage.getItem(FALLBACK_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      if (!value || typeof value.owner !== "string" || !isFinite(value.expiresAt)) return null;
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLease(expiresAt) {
+    var lease = { owner: tabId, startedAt: claimStartedAt, heartbeatAt: Date.now(), expiresAt: expiresAt };
+    localStorage.setItem(FALLBACK_KEY, JSON.stringify(lease));
+    return lease;
+  }
+
+  function leaseIsLive(lease) {
+    return !!(lease && lease.expiresAt > Date.now());
+  }
+
+  function showReadOnly(reason) {
+    editor = false;
+    stopFallbackHeartbeat();
     var app = document.getElementById("app");
     if (app) app.style.pointerEvents = "none";
     if (!overlay) {
@@ -5710,26 +5751,142 @@ three/build/three.module.js:
       overlay.id = "lf-readonly-overlay";
       overlay.dir = "rtl";
       overlay.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.88);color:#fff;text-align:center;font:700 17px/1.6 system-ui;pointer-events:auto";
-      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לעריכה בלשונית אחרת</div><div>הלשונית הזו במצב קריאה בלבד כדי למנוע דריסת נתונים. סגור אותה או חזור ללשונית העריכה.</div></div>';
+      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לקריאה בלבד</div><div id="lf-readonly-reason">לשונית אחרת מחזיקה בהרשאת העריכה.</div></div>';
       document.body.appendChild(overlay);
     }
+    var reasonEl = document.getElementById("lf-readonly-reason");
+    if (reasonEl && reason) reasonEl.textContent = reason;
+  }
+
+  function showEditor() {
+    var app = document.getElementById("app");
+    if (app) app.style.pointerEvents = "";
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    overlay = null;
   }
 
   function showNoLocksWarning() {
     var status = document.getElementById("saveState");
     if (status) {
-      status.textContent = "⚠ נעילה בין לשוניות אינה נתמכת — גיבוי ושחזור מושבתים";
+      status.textContent = "⚠ מצב תאימות: נעילה חלופית בין לשוניות — גיבוי ושחזור מושבתים";
       status.classList.add("dirty");
-      status.title = "הדפדפן אינו תומך ב-Web Locks. שמירה רגילה ממשיכה, אך גיבוי ושחזור חסומים.";
+      status.title = "Web Locks אינו נתמך. נעשה שימוש בזיהוי בעלות חלופי שאינו אטומי; שמירה רגילה ממשיכה, אך גיבוי ושחזור חסומים.";
     }
   }
 
-  function acquireEditor() {
-    if (!supported) {
-      editor = true;
-      showNoLocksWarning();
-      return Promise.resolve({ supported: false, editor: true, backupRestoreAllowed: false });
+  function stopFallbackHeartbeat() {
+    if (fallbackTimer !== null) {
+      global.clearInterval(fallbackTimer);
+      fallbackTimer = null;
     }
+  }
+
+  function announce(message) {
+    if (channel) {
+      try { channel.postMessage(message); } catch (_) {}
+    }
+  }
+
+  function becomeFallbackReadOnly(message) {
+    announce({ type: "owner-lost", owner: tabId, at: Date.now() });
+    showReadOnly(message || "לשונית אחרת מחזיקה בהרשאת העריכה. לשונית זו אינה יכולה לשמור.");
+  }
+
+  function verifyFallbackOwnership() {
+    if (!editor) return false;
+    var lease = readLease();
+    if (!lease || lease.owner !== tabId || !leaseIsLive(lease)) {
+      becomeFallbackReadOnly("אבד הקשר עם הרשאת העריכה. כדי למנוע דריסת נתונים, הלשונית עברה לקריאה בלבד.");
+      return false;
+    }
+    return true;
+  }
+
+  function heartbeatFallback() {
+    if (!verifyFallbackOwnership()) return;
+    try {
+      writeLease(Date.now() + LEASE_TTL);
+      announce({ type: "heartbeat", owner: tabId, expiresAt: Date.now() + LEASE_TTL });
+    } catch (_) {
+      becomeFallbackReadOnly("לא ניתן לחדש את נעילת העריכה המקומית. הלשונית עברה לקריאה בלבד.");
+    }
+  }
+
+  function startFallbackHeartbeat() {
+    stopFallbackHeartbeat();
+    fallbackTimer = global.setInterval(heartbeatFallback, HEARTBEAT_MS);
+  }
+
+  function acquireFallbackEditor() {
+    return new Promise(function (resolve) {
+      var existing;
+      try {
+        existing = readLease();
+        if (leaseIsLive(existing) && existing.owner !== tabId) {
+          showReadOnly("לשונית אחרת מחזיקה בהרשאת העריכה. סגור אותה כדי לערוך כאן.");
+          resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          return;
+        }
+        claimStartedAt = Date.now();
+        writeLease(Date.now() + LEASE_TTL);
+        if (!channel && typeof global.BroadcastChannel === "function") {
+          channel = new BroadcastChannel("live-factory-editor-coordination-v1");
+        }
+        announce({ type: "claim", owner: tabId, startedAt: claimStartedAt });
+      } catch (_) {
+        showReadOnly("לא ניתן להפעיל מנגנון נעילה חלופי (אחסון מקומי או BroadcastChannel חסומים). לא ניתן לערוך בבטחה בלשונית זו.");
+        resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true, error: true });
+        return;
+      }
+
+      global.setTimeout(function () {
+        var current = readLease();
+        if (!current || current.owner !== tabId || !leaseIsLive(current)) {
+          showReadOnly("לשונית אחרת קיבלה את הרשאת העריכה. לשונית זו במצב קריאה בלבד.");
+          resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          return;
+        }
+        editor = true;
+        showEditor();
+        showNoLocksWarning();
+        startFallbackHeartbeat();
+        resolve({ supported: false, editor: true, backupRestoreAllowed: false, fallback: true });
+      }, CLAIM_SETTLE_MS);
+    });
+  }
+
+  function onStorage(event) {
+    if (supported || event.key !== FALLBACK_KEY || !editor) return;
+    var lease = readLease();
+    if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
+      becomeFallbackReadOnly("זוהתה לשונית אחרת עם הרשאת עריכה. כדי למנוע דריסת נתונים, העריכה בלשונית זו נעצרה.");
+    }
+  }
+
+  function onBroadcast(event) {
+    if (supported || !editor || !event || !event.data) return;
+    var data = event.data;
+    if ((data.type === "claim" || data.type === "heartbeat") && data.owner !== tabId) {
+      var lease = readLease();
+      if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
+        becomeFallbackReadOnly("זוהתה לשונית אחרת עם הרשאת עריכה. העריכה בלשונית זו נעצרה.");
+      }
+    }
+  }
+
+  function releaseFallbackEditor() {
+    stopFallbackHeartbeat();
+    if (supported) return;
+    try {
+      var lease = readLease();
+      if (lease && lease.owner === tabId) localStorage.removeItem(FALLBACK_KEY);
+    } catch (_) {}
+    announce({ type: "release", owner: tabId, at: Date.now() });
+    editor = false;
+  }
+
+  function acquireEditor() {
+    if (!supported) return acquireFallbackEditor();
     return new Promise(function (resolve) {
       var settled = false;
       function finish(value) {
@@ -5741,25 +5898,22 @@ three/build/three.module.js:
         navigator.locks.request(OWNER_LOCK, { mode: "exclusive", ifAvailable: true }, function (lock) {
           if (!lock) {
             editor = false;
-            showReadOnly();
+            showReadOnly("לשונית אחרת מחזיקה בהרשאת העריכה. סגור אותה או חזור ללשונית העריכה.");
             finish({ supported: true, editor: false, backupRestoreAllowed: false });
             return;
           }
           editor = true;
-          var app = document.getElementById("app");
-          if (app) app.style.pointerEvents = "";
-          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-          overlay = null;
+          showEditor();
           finish({ supported: true, editor: true, backupRestoreAllowed: true });
           return new Promise(function (release) { releaseOwner = release; });
         }).catch(function () {
           editor = false;
-          showReadOnly();
+          showReadOnly("לא ניתן לאמת בעלות על העריכה. הלשונית עברה לקריאה בלבד.");
           finish({ supported: true, editor: false, backupRestoreAllowed: false });
         });
       } catch (_) {
         editor = false;
-        showReadOnly();
+        showReadOnly("שירות הנעילה נכשל. הלשונית עברה לקריאה בלבד.");
         finish({ supported: true, editor: false, backupRestoreAllowed: false });
       }
     });
@@ -5769,6 +5923,7 @@ three/build/three.module.js:
     if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
     if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
     var run = function () {
+      if (!supported && !verifyFallbackOwnership()) throw new Error("Fallback editor lease was lost; write blocked.");
       return Promise.resolve().then(task).then(function (value) {
         errors.delete(String(key));
         return value;
@@ -5779,9 +5934,7 @@ three/build/three.module.js:
     };
     var promise;
     try {
-      promise = supported
-        ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run)
-        : run();
+      promise = supported ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run) : run();
     } catch (error) {
       promise = Promise.reject(error);
       errors.set(String(key), error);
@@ -5798,9 +5951,7 @@ three/build/three.module.js:
   }
 
   async function flushWrites() {
-    while (pending.size) {
-      await Promise.allSettled(Array.from(pending));
-    }
+    while (pending.size) await Promise.allSettled(Array.from(pending));
     if (errors.size) {
       var first = errors.entries().next().value;
       throw new Error("שמירה קודמת נכשלה (" + first[0] + "): " +
@@ -5837,22 +5988,32 @@ three/build/three.module.js:
         releaseOwner = null;
         release();
       }
+      releaseFallbackEditor();
     }
   });
 
+  global.addEventListener("storage", onStorage);
+  if (typeof global.BroadcastChannel === "function") {
+    try {
+      channel = new BroadcastChannel("live-factory-editor-coordination-v1");
+      channel.addEventListener("message", onBroadcast);
+    } catch (_) { channel = null; }
+  }
   global.addEventListener("pagehide", function () {
-    editor = false;
+    disposed = true;
     if (releaseOwner) {
       var release = releaseOwner;
       releaseOwner = null;
       release();
     }
+    releaseFallbackEditor();
   });
   global.addEventListener("pageshow", function (event) {
-    if (supported && event.persisted) {
+    if (event.persisted) {
+      disposed = false;
       acquireEditor().catch(function () {
         editor = false;
-        showReadOnly();
+        showReadOnly("לא ניתן לחדש את הרשאת העריכה לאחר חזרה לדף.");
       });
     }
   });

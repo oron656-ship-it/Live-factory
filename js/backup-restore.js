@@ -428,19 +428,34 @@
     var keepMaintenance = false;
     var ownsBusy = false;
     try {
-      var pending = (await m.store.listRecovery()).filter(function (record) {
+      var allRecovery = await m.store.listRecovery();
+      var pending = allRecovery.filter(function (record) {
         return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
       });
       if (!pending.length) {
         var session = await m.staging.getMeta("session");
-        if (session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1) {
-          keepMaintenance = true;
-          throw new Error("נמצא staging פעיל ללא יומן התאוששות תואם. העבודה נשארת חסומה כדי למנוע דריסת נתונים.");
-        }
         if (session) {
-          try { await m.staging.clear(); } catch (_) {}
+          var matchingLog = allRecovery.find(function (record) { return record.restoreId === session.restoreId; });
+          if (matchingLog && ["completed", "rolled_back"].indexOf(matchingLog.status) !== -1) {
+            await m.staging.setStatus(session.restoreId, matchingLog.status);
+            await m.staging.clear();
+          } else if (["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1) {
+            keepMaintenance = true;
+            throw new Error("נמצא staging פעיל ללא יומן התאוששות תואם. העבודה נשארת חסומה כדי למנוע דריסת נתונים.");
+          } else {
+            try { await m.staging.clear(); } catch (_) {}
+          }
         }
         return { recovered: 0 };
+      }
+      if (pending.length > 1) {
+        keepMaintenance = true;
+        throw new Error("נמצאו כמה פעולות שחזור לא גמורות. נדרשת בדיקה ידנית; לא בוצע rollback אוטומטי שעלול להחזיר גרסה שגויה.");
+      }
+      var stageSession = await m.staging.getMeta("session");
+      if (stageSession && stageSession.restoreId !== pending[0].restoreId) {
+        keepMaintenance = true;
+        throw new Error("יומן ההתאוששות ומסד staging אינם תואמים. העבודה נשארת חסומה.");
       }
       busy = true;
       ownsBusy = true;

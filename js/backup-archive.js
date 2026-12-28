@@ -3,7 +3,7 @@
 
   const DEFAULT_LIMITS = Object.freeze({
     maxEntries: 100000,
-    maxEntryBytes: 256 * 1024 * 1024,
+    maxEntryBytes: 512 * 1024 * 1024,
     maxTotalBytes: 512 * 1024 * 1024,
     maxCompressionRatio: 1000
   });

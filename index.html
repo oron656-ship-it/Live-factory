@@ -8602,7 +8602,9 @@ function saveUiState(){
       try{localStorage.setItem(STATE_KEY,serialized);}
       catch(e){
         data.history=[];data.hIndex=-1;
-        localStorage.setItem(STATE_KEY,JSON.stringify(data));
+        try{localStorage.setItem(STATE_KEY,JSON.stringify(data));}
+        catch(retryError){throw retryError;}
+        throw new Error('מצב הממשק נשמר ללא היסטוריה עקב מגבלת אחסון; הגיבוי חסום עד לשמירה מלאה.');
       }
     }).then(function(){return true;}).catch(function(){
       var save=document.getElementById('saveState');

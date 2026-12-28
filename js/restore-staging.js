@@ -261,6 +261,130 @@
     });
   }
 
+  function writeSnapshot(restoreId, snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.localStorage) || !snapshot.stores) {
+      return Promise.reject(new Error("Snapshot staging input is invalid."));
+    }
+    return withStageLock("write-snapshot", function () {
+      return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult, abort) {
+        const meta = tx.objectStore("meta");
+        const current = meta.get("session");
+        current.onsuccess = function () {
+          const session = current.result;
+          if (!session || session.restoreId !== restoreId || session.status !== "building") {
+            abort(new Error("Staging session is not ready for snapshot data."));
+            return;
+          }
+          const localStore = tx.objectStore("localStorage");
+          const recordStore = tx.objectStore("records");
+          localStore.clear();
+          recordStore.clear();
+          try {
+            snapshot.localStorage.forEach(function (entry) {
+              if (!Array.isArray(entry) || entry.length !== 2 ||
+                  typeof entry[0] !== "string" || typeof entry[1] !== "string") {
+                throw new Error("Invalid LocalStorage entry in staging snapshot.");
+              }
+              localStore.add({ key: entry[0], rawValue: entry[1] });
+            });
+            FACTORY_STORES.forEach(function (storeName) {
+              const rows = snapshot.stores[storeName];
+              if (!Array.isArray(rows)) throw new Error("Missing staging store: " + storeName);
+              const keyPath = storeName === "meta" ? "key" : "id";
+              rows.forEach(function (value) {
+                const key = value && value[keyPath];
+                if (typeof key !== "string" || !key) {
+                  throw new Error("Missing primary key in staging store: " + storeName);
+                }
+                recordStore.add({ storeName: storeName, key: key, value: value });
+              });
+            });
+          } catch (error) {
+            abort(error);
+            return;
+          }
+          session.status = "prepared";
+          session.updatedAt = new Date().toISOString();
+          session.recordCounts = FACTORY_STORES.reduce(function (counts, storeName) {
+            counts[storeName] = snapshot.stores[storeName].length;
+            return counts;
+          }, {});
+          session.localStorageCount = snapshot.localStorage.length;
+          const update = meta.put(session);
+          update.onsuccess = function () { setResult(session); };
+        };
+      });
+    });
+  }
+
+  function readSnapshot(restoreId) {
+    requireAccess();
+    return runTransaction(["meta", "localStorage", "records"], "readonly", function (tx, setResult, abort) {
+      const result = {
+        localStorage: [],
+        storeNames: FACTORY_STORES.slice(),
+        stores: FACTORY_STORES.reduce(function (out, name) { out[name] = []; return out; }, {})
+      };
+      const metaRequest = tx.objectStore("meta").get("session");
+      metaRequest.onsuccess = function () {
+        const session = metaRequest.result;
+        if (!session || session.restoreId !== restoreId || session.status === "building") {
+          abort(new Error("Staging snapshot is missing or incomplete."));
+          return;
+        }
+        result.stagingSession = session;
+        setResult(result);
+      };
+      const localRequest = tx.objectStore("localStorage").openCursor();
+      localRequest.onsuccess = function () {
+        const cursor = localRequest.result;
+        if (!cursor) return;
+        result.localStorage.push([cursor.value.key, cursor.value.rawValue]);
+        cursor.continue();
+      };
+      const recordsRequest = tx.objectStore("records").openCursor();
+      recordsRequest.onsuccess = function () {
+        const cursor = recordsRequest.result;
+        if (!cursor) return;
+        const row = cursor.value;
+        if (!result.stores[row.storeName]) {
+          abort(new Error("Unknown store in staging database."));
+          return;
+        }
+        result.stores[row.storeName].push(row.value);
+        cursor.continue();
+      };
+    });
+  }
+
+  function setStatus(restoreId, status, patch) {
+    const allowed = ["building", "prepared", "applying", "verifying", "completed",
+      "rollback_required", "rolled_back", "recovery_required"];
+    if (allowed.indexOf(status) === -1) return Promise.reject(new Error("Invalid staging status."));
+    return withStageLock("status", function () {
+      return runTransaction(["meta"], "readwrite", function (tx, setResult, abort) {
+        const store = tx.objectStore("meta");
+        const request = store.get("session");
+        request.onsuccess = function () {
+          const session = request.result;
+          if (!session || session.restoreId !== restoreId) {
+            abort(new Error("Staging session does not match the restore operation."));
+            return;
+          }
+          session.status = status;
+          session.updatedAt = new Date().toISOString();
+          if (patch && typeof patch === "object") {
+            Object.keys(patch).forEach(function (key) {
+              if (key !== "key" && key !== "restoreId") session[key] = patch[key];
+            });
+          }
+          const update = store.put(session);
+          update.onsuccess = function () { setResult(session); };
+        };
+      });
+    });
+  }
+
   function clear() {
     return withStageLock("clear", function () {
       return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult, abort) {
@@ -288,6 +412,9 @@
     begin: begin,
     addLocalStorage: addLocalStorage,
     addRecord: addRecord,
+    writeSnapshot: writeSnapshot,
+    readSnapshot: readSnapshot,
+    setStatus: setStatus,
     setMeta: setMeta,
     getMeta: getMeta,
     listLocalStorage: listLocalStorage,

@@ -274,6 +274,47 @@
     });
   }
 
+  function peekRecovery() {
+    return new Promise(function (resolve, reject) {
+      if (!global.indexedDB) { reject(new Error("IndexedDB אינו נתמך בדפדפן זה.")); return; }
+      let request, databaseWasAbsent = false, settled = false;
+      function finish(error, value, db) {
+        if (settled) { if (db) { try { db.close(); } catch (_) {} } return; }
+        settled = true;
+        if (db) { try { db.close(); } catch (_) {} }
+        if (error) reject(error); else resolve(value);
+      }
+      try { request = global.indexedDB.open(DB_NAME); }
+      catch (error) { finish(error); return; }
+      request.onupgradeneeded = function () {
+        databaseWasAbsent = true;
+        try { request.transaction.abort(); } catch (_) {}
+      };
+      request.onerror = function () {
+        if (databaseWasAbsent) finish(null, []);
+        else finish(request.error || new Error("לא ניתן לבדוק יומן התאוששות."));
+      };
+      request.onblocked = function () { finish(new Error("מסד הגיבויים חסום במהלך בדיקת התאוששות.")); };
+      request.onsuccess = function () {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("recovery")) { finish(null, [], db); return; }
+        let transaction, rows = [];
+        try { transaction = db.transaction(["recovery"], "readonly"); }
+        catch (error) { finish(error, null, db); return; }
+        transaction.oncomplete = function () { finish(null, rows, db); };
+        transaction.onerror = function () { finish(transaction.error || new Error("קריאת יומן התאוששות נכשלה."), null, db); };
+        transaction.onabort = function () { finish(transaction.error || new Error("קריאת יומן התאוששות בוטלה."), null, db); };
+        const cursor = transaction.objectStore("recovery").openCursor();
+        cursor.onsuccess = function () {
+          const item = cursor.result;
+          if (!item) return;
+          rows.push(item.value);
+          item.continue();
+        };
+      };
+    });
+  }
+
   function setMeta(record) {
     if (!record || typeof record.key !== "string" || !record.key) {
       return Promise.reject(new Error("מפתח metadata לא תקין."));
@@ -297,6 +338,7 @@
     markBackupValid: markBackupValid,
     deleteBackup: deleteBackup,
     listRecovery: listRecovery,
+    peekRecovery: peekRecovery,
     getRecovery: getRecovery,
     putRecovery: putRecovery,
     getMeta: getMeta,

@@ -197,7 +197,7 @@
       var countSummary = Object.keys(counts).map(function (key) {
         return key + ": " + counts[key];
       }).join(" · ");
-      setMessage("הקובץ תקין והקשרים ההנדסיים אומתו. גרסה " + v.manifest.appVersion +
+      setMessage("הקובץ תקין וקשרי הרשומות אומתו. גרסה " + v.manifest.appVersion +
         ", נוצר " + new Date(v.manifest.createdAt).toLocaleString("he-IL") +
         ", " + v.entryCount + " פריטים בארכיון. " + countSummary +
         ". עדיין לא בוצע שחזור.", false);

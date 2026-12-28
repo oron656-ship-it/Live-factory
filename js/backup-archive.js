@@ -47,7 +47,7 @@
         if (typeof zip.configure !== "function") fail("ZIP configure API is unavailable.");
         var baseURI = global.document && global.document.baseURI
           ? new URL("./vendor/", global.document.baseURI).href : undefined;
-        var configuration = { maxWorkers: 1, chunkSize: 262144, useCompressionStream: true };
+        var configuration = { maxWorkers: 1, chunkSize: 262144, useCompressionStream: true, useWebWorkers: false };
         if (baseURI) configuration.baseURI = baseURI;
         zip.configure(configuration);
         global.__liveFactoryZipConfigured = true;

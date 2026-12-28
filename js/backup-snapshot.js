@@ -4,6 +4,7 @@
   var LIBRARY_DB = "live-factory-equipment-library";
   var LIBRARY_STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
   var FALLBACK_LEASE_KEY = "live-factory:editor-lease:v1";
+  var MAINTENANCE_KEY = "live-factory:maintenance:v1";
   var LOCAL_STORAGE_PREFIXES = ["live-factory-", "lf-"];
   var MAX_RECORDS = 200000;
   var MAX_BINARY_BYTES = 512 * 1024 * 1024;
@@ -24,7 +25,7 @@
     var entries = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (key === null || key === FALLBACK_LEASE_KEY ||
+      if (key === null || key === FALLBACK_LEASE_KEY || key === MAINTENANCE_KEY ||
           !LOCAL_STORAGE_PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) continue;
       var value = localStorage.getItem(key);
       if (value === null) fail("LocalStorage changed during snapshot.");

@@ -39,7 +39,8 @@
           typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
           lsKeys.has(entry[0]) ||
           !(entry[0].indexOf("live-factory-") === 0 || entry[0].indexOf("lf-") === 0) ||
-          entry[0] === "live-factory:editor-lease:v1") {
+          entry[0] === "live-factory:editor-lease:v1" ||
+          entry[0] === "live-factory:maintenance:v1") {
         fail("רשומת LocalStorage חסרה, כפולה או אינה שייכת לנתוני Live Factory.");
       }
       lsKeys.add(entry[0]);
@@ -238,7 +239,9 @@
     var remove = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      var isFactoryKey = key && (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
+      var isFactoryKey = key && key !== "live-factory:editor-lease:v1" &&
+        key !== "live-factory:maintenance:v1" &&
+        (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
       if (isFactoryKey && !targetKeys.has(key)) remove.push(key);
     }
     remove.forEach(function (key) { localStorage.removeItem(key); });
@@ -291,7 +294,9 @@
     });
     for (var j = 0; j < localStorage.length; j++) {
       var key = localStorage.key(j);
-      var isFactoryKey = key && (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
+      var isFactoryKey = key && key !== "live-factory:editor-lease:v1" &&
+        key !== "live-factory:maintenance:v1" &&
+        (key.indexOf("live-factory-") === 0 || key.indexOf("lf-") === 0);
       if (isFactoryKey && !expected.has(key)) {
         fail("נמצא מפתח Live Factory שלא נכלל בגיבוי: " + key + ".");
       }

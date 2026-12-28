@@ -316,6 +316,10 @@
           catch (error) { warnings.push("לא ניתן היה למחוק גיבוי ישן " + regular[i].id + ": " + error.message); }
         }
       }
+      if (type === "protection") {
+        var protectionWarnings = await pruneProtectionBackups(modules);
+        warnings = warnings.concat(protectionWarnings);
+      }
       return { backup: valid, warnings: warnings };
     } catch (error) {
       if (buildingStored && !backupValidated) {
@@ -325,6 +329,37 @@
     } finally {
       busy = false;
     }
+  }
+
+  async function pruneProtectionBackups(modules) {
+    var recovery = await modules.store.listRecovery();
+    var pinned = new Set();
+    var activeStatuses = ["prepared", "applying", "verifying", "rollback_required", "recovery_required"];
+    recovery.forEach(function (entry) {
+      if (entry && activeStatuses.indexOf(entry.status) !== -1 &&
+          typeof entry.protectionBackupId === "string" && entry.protectionBackupId) {
+        pinned.add(entry.protectionBackupId);
+      }
+    });
+
+    var protections = (await modules.store.listBackups()).filter(function (item) {
+      return item.type === "protection" && item.status === "valid";
+    }).sort(function (a, b) {
+      return String(b.createdAt).localeCompare(String(a.createdAt));
+    });
+
+    var keep = new Set(protections.slice(0, 3).map(function (item) { return item.id; }));
+    pinned.forEach(function (id) { keep.add(id); });
+    var warnings = [];
+    for (var i = 0; i < protections.length; i++) {
+      if (keep.has(protections[i].id)) continue;
+      try {
+        await modules.store.deleteBackup(protections[i].id, { allowProtection: true });
+      } catch (error) {
+        warnings.push("לא ניתן היה למחוק גיבוי הגנה ישן " + protections[i].id + ": " + error.message);
+      }
+    }
+    return warnings;
   }
 
   async function validateArchive(archiveBlob) {

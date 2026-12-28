@@ -146,27 +146,48 @@
       let extractedBytes = 0;
       for (const item of metadata) {
         let observedBytes = 0;
-        const writer = new zip.BlobWriter("application/octet-stream");
-        const blob = await item.entry.getData(writer, {
+        const readOptions = {
           strictness: "strict",
           checkCrc32: true,
           onprogress: function (progress) {
             if (!Number.isFinite(progress) || progress < 0) fail("invalid extraction progress: " + item.path);
-            observedBytes = Math.max(observedBytes, progress);
-            if (observedBytes > limits.maxEntryBytes ||
-                extractedBytes + observedBytes > limits.maxTotalBytes) {
+            if (progress > limits.maxEntryBytes ||
+                extractedBytes + progress > limits.maxTotalBytes) {
               fail("actual extracted data exceeds safety limits: " + item.path);
             }
-          },
-          onend: function (computedSize) {
-            if (!Number.isSafeInteger(computedSize) || computedSize < 0 ||
-                computedSize > limits.maxEntryBytes ||
-                extractedBytes + computedSize > limits.maxTotalBytes) {
-              fail("actual extracted entry exceeds safety limits: " + item.path);
-            }
           }
-        });
-        if (!(blob instanceof Blob) || blob.size !== item.size || blob.size > limits.maxEntryBytes) {
+        };
+        let blob;
+        if (typeof global.TransformStream === "function" && typeof global.Response === "function") {
+          const limiter = new global.TransformStream({
+            transform: function (chunk, controller) {
+              const chunkBytes = chunk && Number.isSafeInteger(chunk.byteLength)
+                ? chunk.byteLength : (chunk && Number.isSafeInteger(chunk.length) ? chunk.length : -1);
+              if (chunkBytes < 0) fail("invalid decompression chunk: " + item.path);
+              observedBytes += chunkBytes;
+              if (observedBytes > limits.maxEntryBytes ||
+                  extractedBytes + observedBytes > limits.maxTotalBytes) {
+                fail("actual decompressed data exceeds safety limits: " + item.path);
+              }
+              controller.enqueue(chunk);
+            }
+          });
+          const blobPromise = new global.Response(limiter.readable).blob();
+          try {
+            await item.entry.getData(limiter.writable, readOptions);
+            blob = await blobPromise;
+          } catch (error) {
+            try { await blobPromise; } catch (_) {}
+            throw error;
+          }
+          if (blob.size !== observedBytes) fail("streamed extraction size mismatch: " + item.path);
+        } else {
+          const writer = new zip.BlobWriter("application/octet-stream");
+          blob = await item.entry.getData(writer, readOptions);
+          observedBytes = blob && blob.size;
+        }
+        if (!(blob instanceof Blob) || blob.size !== item.size ||
+            blob.size > limits.maxEntryBytes || observedBytes !== blob.size) {
           fail("extracted entry size mismatch or limit exceeded: " + item.path);
         }
         extractedBytes += blob.size;

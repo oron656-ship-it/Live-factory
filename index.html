@@ -734,7 +734,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-123">
+<meta name="live-factory-version" content="2026-12-28-pwa-124">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -975,8 +975,7 @@
 
 <section id="libraryScreen" aria-label="ספריית ציוד" aria-hidden="true">
   <div class="libHead"><h2>📚 ספריית ציוד</h2><button id="libraryClose" type="button">✕ סגירה</button></div>
-  <p class="libSub">ספרייה עצמאית מהמפעל. שלב 1: תשתית מקומית ופריטי בדיקה בלבד. הפריטים נשמרים במכשיר גם אחרי סגירת האפליקציה.</p>
-  <div class="libBar"><button id="libraryAddTest" type="button">＋ הוסף פריט בדיקה</button></div>
+  <p class="libSub">ספרייה עצמאית מהמפעל. הפריטים נשמרים במכשיר גם אחרי סגירת האפליקציה.</p>
   <div id="libraryMsg" role="status" aria-live="polite"></div>
   <div id="libraryList"></div>
 </section>
@@ -9263,7 +9262,7 @@ function render(items){
   listEl.innerHTML='';
   if(!items.length){
     var d=document.createElement('div');d.className='libEmpty';
-    d.textContent='הספרייה ריקה. הוסף פריט בדיקה כדי לבדוק שמירה.';
+    d.textContent='הספרייה ריקה.';
     listEl.appendChild(d);return;
   }
   items.sort(function(a,b){return String(a.createdAt)<String(b.createdAt)?-1:1;});
@@ -9292,10 +9291,6 @@ function closeLibrary(){screenEl.classList.remove('open');screenEl.setAttribute(
 api.open=openLibrary;api.close=closeLibrary;api.refresh=refresh;
 document.getElementById('libraryBtn').addEventListener('click',openLibrary);
 document.getElementById('libraryClose').addEventListener('click',closeLibrary);
-document.getElementById('libraryAddTest').addEventListener('click',function(){
-  api.addTest().then(function(){showMsg('פריט בדיקה נשמר בספרייה.',false);return refresh();})
-  .catch(function(e){showMsg('שמירת פריט הבדיקה נכשלה: '+(e&&e.message?e.message:e),true);});
-});
 ['pointerdown','touchstart','wheel'].forEach(function(t){
   screenEl.addEventListener(t,function(e){e.stopPropagation();},{passive:true});
 });

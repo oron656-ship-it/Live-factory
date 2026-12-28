@@ -706,7 +706,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-115">
+<meta name="live-factory-version" content="2026-12-28-pwa-116">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -761,13 +761,16 @@
     });
   }
   function hardReload(){
-    // Last resort only, after his tap: drop the service worker and its
-    // caches (layout/saves live in localStorage and are untouched),
-    // then load the newest version straight from the network.
+    // Last resort after explicit user approval: remove only Live Factory
+    // caches, never caches belonging to another application on this origin.
     var done=function(){window.location.replace(window.location.pathname+'?update='+Date.now());};
+    var ownCache=function(name){
+      return name.indexOf('live-factory-pwa-')===0 ||
+        name==='live-factory-2026-12-28-pwa-115';
+    };
     var jobs=[];
     if('caches' in window)jobs.push(caches.keys().then(function(ks){
-      return Promise.all(ks.map(function(k){return caches.delete(k);}));
+      return Promise.all(ks.filter(ownCache).map(function(k){return caches.delete(k);}));
     }).catch(function(){}));
     if(registration)jobs.push(registration.unregister().catch(function(){}));
     var fired=false,once=function(){if(!fired){fired=true;done();}};

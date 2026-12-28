@@ -233,6 +233,7 @@
   }
 
   function listRecovery() {
+    if (!global.indexedDB) return Promise.resolve([]);
     return runTransaction(["recovery"], "readonly", function (tx, setResult) {
       const result = [];
       const request = tx.objectStore("recovery").openCursor();

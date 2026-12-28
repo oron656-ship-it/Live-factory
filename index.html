@@ -6059,7 +6059,10 @@ three/build/three.module.js:
     recoveryLocked = true;
     editor = false;
     stopFallbackHeartbeat();
-    showReadOnly(reason || "נדרש שחזור נתונים. העבודה נחסמה כדי למנוע דריסת מידע.");
+    var message = reason || "נדרש שחזור נתונים. העבודה נחסמה כדי למנוע דריסת מידע.";
+    var maintenanceOverlay = document.getElementById("lf-maintenance-overlay");
+    if (maintenanceOverlay) maintenanceOverlay.textContent = message;
+    showReadOnly(message);
   }
 
   global.LiveFactoryWriteCoordinator = Object.freeze({

@@ -139,7 +139,7 @@
   function openDatabase(name) {
     return new Promise(function (resolve, reject) {
       var request;
-      try { request = global.indexedDB.open(name, 1); }
+      try { request = global.indexedDB.open(name); }
       catch (error) { reject(error); return; }
       request.onupgradeneeded = function (event) {
         try { createStoreSchema(event.target.result); }

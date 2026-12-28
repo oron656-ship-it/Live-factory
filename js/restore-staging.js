@@ -118,6 +118,43 @@
     });
   }
 
+  function peekSession() {
+    return new Promise(function (resolve, reject) {
+      if (!global.indexedDB) { reject(new Error("IndexedDB אינו נתמך בדפדפן זה.")); return; }
+      let request, databaseWasAbsent = false, settled = false;
+      function finish(error, value, db) {
+        if (settled) { if (db) { try { db.close(); } catch (_) {} } return; }
+        settled = true;
+        if (db) { try { db.close(); } catch (_) {} }
+        if (error) reject(error); else resolve(value);
+      }
+      try { request = global.indexedDB.open(DB_NAME); }
+      catch (error) { finish(error); return; }
+      request.onupgradeneeded = function () {
+        databaseWasAbsent = true;
+        try { request.transaction.abort(); } catch (_) {}
+      };
+      request.onerror = function () {
+        if (databaseWasAbsent) finish(null, null);
+        else finish(request.error || new Error("לא ניתן לבדוק את מסד staging."));
+      };
+      request.onblocked = function () { finish(new Error("מסד staging חסום במהלך בדיקת התאוששות.")); };
+      request.onsuccess = function () {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("meta")) { finish(null, null, db); return; }
+        let transaction;
+        try { transaction = db.transaction(["meta"], "readonly"); }
+        catch (error) { finish(error, null, db); return; }
+        transaction.oncomplete = function () { finish(null, session, db); };
+        transaction.onerror = function () { finish(transaction.error || new Error("קריאת session staging נכשלה."), null, db); };
+        transaction.onabort = function () { finish(transaction.error || new Error("קריאת session staging בוטלה."), null, db); };
+        let session = null;
+        const item = transaction.objectStore("meta").get("session");
+        item.onsuccess = function () { session = item.result || null; };
+      };
+    });
+  }
+
   function begin(restoreId, metadata) {
     if (typeof restoreId !== "string" || !restoreId) return Promise.reject(new Error("מזהה שחזור לא תקין."));
     return withStageLock("begin", function () {
@@ -449,6 +486,7 @@
     dbVersion: DB_VERSION,
     factoryStores: FACTORY_STORES,
     begin: begin,
+    peekSession: peekSession,
     addLocalStorage: addLocalStorage,
     addLocalStorageBatch: addLocalStorageBatch,
     addRecord: addRecord,

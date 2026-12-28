@@ -5961,6 +5961,18 @@ three/build/three.module.js:
     return promise;
   }
 
+  function withOperationLock(key, task) {
+    if (!canBackupRestore()) return Promise.reject(new Error("Backup and restore require Web Locks and the active editor tab."));
+    if (typeof task !== "function") return Promise.reject(new TypeError("Operation task must be a function."));
+    try {
+      return navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, function () {
+        return Promise.resolve().then(task);
+      });
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
   function writeLocalStorage(key, value) {
     return withWriteLock("localStorage:" + key, function () {
       localStorage.setItem(key, value);
@@ -5993,6 +6005,7 @@ three/build/three.module.js:
   global.LiveFactoryWriteCoordinator = Object.freeze({
     acquireEditor: acquireEditor,
     withWriteLock: withWriteLock,
+    withOperationLock: withOperationLock,
     writeLocalStorage: writeLocalStorage,
     flushWrites: flushWrites,
     assertNoWriteErrors: assertNoWriteErrors,

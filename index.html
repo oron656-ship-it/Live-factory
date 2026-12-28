@@ -746,6 +746,27 @@
   #settingsPanel .note{font-size:11px;color:#33586f;margin-top:8px;text-align:center}
   #settingsPanel .wide{width:100%;margin-top:8px;min-height:36px;border:0;border-radius:10px;
     background:#e3eef7;color:#0b3a5c;font-size:13px;font-weight:800}
+  #eventsPanel{position:fixed;z-index:24;left:calc(86px + env(safe-area-inset-left,0px));
+    top:calc(74px + env(safe-area-inset-top,0px));width:320px;padding:10px 12px;display:none;
+    max-height:calc(100dvh - 96px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+    background:#ffffff;border:2px solid #5b8db4;border-radius:14px}
+  #eventsPanel.open{display:block}
+  #eventsPanel h2{margin:0 0 4px;font-size:17px;color:#0b3a5c;display:flex;align-items:center}
+  #eventsPanel h2 button{margin-inline-start:auto;min-width:34px;min-height:34px;border-radius:9px;background:#e3eef7;color:#0b3a5c;font-size:15px;font-weight:800;border:0}
+  #eventsPanel .lbl{font-size:13px;font-weight:800;color:#0b3a5c;margin:8px 0 4px}
+  #eventsPanel .seg{display:flex;gap:6px}
+  #eventsPanel .seg button{flex:1;min-height:36px;border:0;border-radius:10px;background:#e3eef7;color:#33586f;font-weight:800;font-size:13px}
+  #eventsPanel .seg button.on{background:#0b6fc4;color:#fff}
+  #eventsPanel input{width:100%;box-sizing:border-box;min-height:38px;border:1px solid #9dbfd8;border-radius:10px;padding:6px 10px;font-size:14px}
+  #eventsPanel .wide{width:100%;margin-top:8px;min-height:38px;border:0;border-radius:10px;background:#0b6fc4;color:#fff;font-size:14px;font-weight:800}
+  #eventsMsg{font-size:12px;margin-top:6px;min-height:16px;color:#0b6fc4;font-weight:700}
+  #eventsMsg.err{color:#b3261e}
+  #eventsLog{margin-top:6px;display:grid;gap:6px}
+  .evRow{background:#eef5fb;border-radius:10px;padding:7px 9px;font-size:12px;color:#12314d;line-height:1.45}
+  .evRow b{color:#0b3a5c}
+  #app.rotated #eventsPanel{left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
+    top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad));
+    max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
   #app.rotated #settingsPanel{left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
     top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad));
     max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
@@ -770,7 +791,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-130">
+<meta name="live-factory-version" content="2026-12-29-pwa-131">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -910,7 +931,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 130</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 131</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -1003,6 +1024,7 @@
     <button class="tog" type="button" data-set-autobackup="off">כבוי</button>
   </div>
   <button class="wide" id="settingsBackupBtn" type="button">גיבוי ושחזור — פתיחה</button>
+  <button class="wide" id="settingsEventsBtn" type="button">אירועים ובדיקה — פתיחה</button>
   <div class="lbl">ייבוא וייצוא סידור</div>
   <div class="togRow">
     <button class="tog" type="button" id="settingsExportBtn">ייצוא</button>
@@ -1011,6 +1033,22 @@
   <div class="note">רק אם השתנה ולא באמצע שחזור</div>
 </section>
 
+
+<section id="eventsPanel" class="panel" aria-label="אירועים ובדיקה">
+  <h2>אירועים ובדיקה <button id="eventsClose" type="button" aria-label="סגירת אירועים">✕</button></h2>
+  <div class="lbl">חומרה</div>
+  <div class="seg" role="group" aria-label="חומרה">
+    <button type="button" data-ev-sev="info" class="on">מידע</button>
+    <button type="button" data-ev-sev="warning">אזהרה</button>
+    <button type="button" data-ev-sev="critical">תקלה</button>
+  </div>
+  <div class="lbl">תיאור קצר</div>
+  <input id="eventsDesc" type="text" maxlength="200" placeholder="תיאור האירוע">
+  <button class="wide" id="eventsCreateBtn" type="button">צור אירוע בדיקה</button>
+  <div id="eventsMsg" role="status"></div>
+  <div class="lbl">יומן אירועים</div>
+  <div id="eventsLog"></div>
+</section>
 
 <div id="joy" aria-label="ג׳ויסטיק תנועה">
   <span class="arr" style="top:5px;left:50%;transform:translateX(-50%)">▲</span>
@@ -8149,6 +8187,7 @@ var LOCKED_SETTINGS=[
        return r.width>0&&r.left>=tr.left-1&&r.right<=tr.right+1&&r.top>=tr.top-1&&r.bottom<=tr.bottom+1;
      });
    }},
+  {id:'eventsInSettings',he:'אירועים ובדיקה בתוך הגדרות',ok:function(){return !!$('settingsEventsBtn')&&!!$('eventsPanel')&&$('settingsPanel').contains($('settingsEventsBtn'));}},
   {id:'settingsPreview',he:'הגדרות כמו ההדמיה, עמודה אחת',ok:function(){var p=$('settingsPanel');return !!p&&!!$('settingsBtn')&&p.textContent.indexOf('יחידות מידה')>=0&&p.textContent.indexOf('גיבוי אוטומטי')>=0;}},
   {id:'worldVisible',he:'תפריט עולם גלוי',ok:function(){return !!$('worldPanel')&&!!$('worldBtn');}},
   {id:'updateManual',he:'עדכון רק בלחיצה',ok:function(){var b=$('updateBtn');return !!b&&b.textContent.indexOf('סיימתי, אפשר לעדכן')>=0;}},
@@ -8500,6 +8539,51 @@ $('settingsBackupBtn').addEventListener('click',function(){
 });
 $('settingsExportBtn').addEventListener('click',function(){$('exportBtn').click();});
 $('settingsImportBtn').addEventListener('click',function(){$('importBtn').click();});
+/* v131: events & test tool inside settings */
+var EVENTS_KEY='live-factory-events-v1',evSev='info';
+function loadEvents(){try{var a=JSON.parse(localStorage.getItem(EVENTS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
+function renderEvents(){
+  var log=$('eventsLog');log.textContent='';
+  var evs=loadEvents().slice().reverse();
+  if(!evs.length){var d=document.createElement('div');d.className='evRow';d.textContent='אין אירועים עדיין';log.appendChild(d);return;}
+  evs.forEach(function(ev){
+    var row=document.createElement('div');row.className='evRow';
+    var sevHe=ev.severity==='critical'?'תקלה':(ev.severity==='warning'?'אזהרה':'מידע');
+    var t=new Date(ev.at);
+    row.textContent=(isNaN(t)?'':t.toLocaleString('he-IL'))+' · '+sevHe+' · אירוע בדיקה'+(ev.description?' · '+ev.description:'');
+    log.appendChild(row);
+  });
+}
+document.querySelectorAll('[data-ev-sev]').forEach(function(b){
+  b.addEventListener('click',function(){
+    evSev=b.getAttribute('data-ev-sev');
+    document.querySelectorAll('[data-ev-sev]').forEach(function(x){x.classList.toggle('on',x===b);});
+  });
+});
+$('settingsEventsBtn').addEventListener('click',function(){
+  $('settingsPanel').classList.remove('open');$('settingsBtn').classList.remove('on');
+  $('eventsPanel').classList.add('open');renderEvents();
+  commitHistory('פתיחת אירועים ובדיקה');
+});
+$('eventsClose').addEventListener('click',function(){
+  $('eventsPanel').classList.remove('open');
+  commitHistory('סגירת אירועים ובדיקה');
+});
+$('eventsCreateBtn').addEventListener('click',function(){
+  var msg=$('eventsMsg');msg.className='';msg.textContent='';
+  try{
+    var evs=loadEvents();
+    evs.push({id:'ev-'+Date.now().toString(36),type:'test.event',test:true,severity:evSev,
+      description:($('eventsDesc').value||'').trim().slice(0,200),at:new Date().toISOString()});
+    localStorage.setItem(EVENTS_KEY,JSON.stringify(evs));
+    if(loadEvents().length!==evs.length)throw new Error('verify');
+    $('eventsDesc').value='';renderEvents();
+    msg.textContent='אירוע הבדיקה נשמר ✓';
+    commitHistory('יצירת אירוע בדיקה');
+  }catch(e){
+    msg.className='err';msg.textContent='השמירה נכשלה, נסה שוב';
+  }
+});
 $('worldClose').addEventListener('click',function(){
   if(!$('worldPanel').classList.contains('open'))return;
   $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');$('settingsBtn').classList.remove('on');

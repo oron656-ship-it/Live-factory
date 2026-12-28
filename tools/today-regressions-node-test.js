@@ -14,6 +14,10 @@ const sp=html.slice(html.indexOf('id="settingsPanel"'),html.indexOf('id="joy"'))
 for(const l of ['יחידות מידה','הצמדה לרשת','צירי רצפה','גיבוי אוטומטי','גיבוי ושחזור','ייבוא וייצוא'])
   assert(sp.includes(l),'settings label '+l);
 assert(!sp.includes('ראשית (0,0)'),'hall text in settings');
+// events & test inside settings
+assert(sp.includes('id="settingsEventsBtn"')&&sp.includes('אירועים ובדיקה'),'events button in settings');
+assert(html.includes('id="eventsPanel"')&&html.includes('live-factory-events-v1')&&html.includes('אירוע בדיקה'),'events panel/storage');
+assert(/#app\.rotated #eventsPanel\{/.test(html),'events rotated fit');
 // removed clutter stays removed
 assert(!html.includes('id="saveState"')&&!html.includes('הוסף פריט בדיקה'),'clutter returned');
 // gray: scene covers, locked check present

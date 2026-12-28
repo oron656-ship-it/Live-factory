@@ -147,9 +147,14 @@
     });
   }
 
-  function addLocalStorage(key, rawValue) {
-    if (typeof key !== "string" || !key || typeof rawValue !== "string") {
-      return Promise.reject(new Error("רשומת LocalStorage לא תקינה."));
+  function addLocalStorageBatch(entries) {
+    if (!Array.isArray(entries) || entries.length > 1000 ||
+        entries.some(function (entry) {
+          return !Array.isArray(entry) || entry.length !== 2 ||
+            typeof entry[0] !== "string" || !entry[0] ||
+            typeof entry[1] !== "string" || entry[0] === "live-factory:editor-lease:v1";
+        })) {
+      return Promise.reject(new Error("אצוות LocalStorage אינה תקינה."));
     }
     return withStageLock("localStorage", function () {
       return runTransaction(["meta", "localStorage"], "readwrite", function (tx, setResult, abort) {
@@ -159,17 +164,33 @@
             abort(new Error("אין session פעיל לכתיבה ל־staging."));
             return;
           }
-          const request = tx.objectStore("localStorage").add({ key: key, rawValue: rawValue });
-          request.onsuccess = function () { setResult(key); };
+          const target = tx.objectStore("localStorage");
+          if (!entries.length) { setResult(0); return; }
+          let completed = 0;
+          entries.forEach(function (entry) {
+            const request = target.add({ key: entry[0], rawValue: entry[1] });
+            request.onsuccess = function () {
+              completed++;
+              if (completed === entries.length) setResult(completed);
+            };
+          });
         };
       });
     });
   }
 
-  function addRecord(storeName, key, value) {
+  function addLocalStorage(key, rawValue) {
+    return addLocalStorageBatch([[key, rawValue]]);
+  }
+
+  function addRecordsBatch(storeName, records) {
     try {
       validateStoreName(storeName);
-      if (key === undefined || key === null) fail("record primary key is missing");
+      if (!Array.isArray(records) || records.length > 500 ||
+          records.some(function (record) {
+            return !record || record.key === undefined || record.key === null ||
+              !Object.prototype.hasOwnProperty.call(record, "value");
+          })) fail("record batch is invalid or exceeds 500 records");
     } catch (error) {
       return Promise.reject(error);
     }
@@ -181,12 +202,27 @@
             abort(new Error("אין session פעיל לכתיבה ל־staging."));
             return;
           }
-          const record = { storeName: storeName, key: key, value: value };
-          const request = tx.objectStore("records").add(record);
-          request.onsuccess = function () { setResult({ storeName: storeName, key: key }); };
+          if (!records.length) { setResult(0); return; }
+          const target = tx.objectStore("records");
+          let completed = 0;
+          records.forEach(function (record) {
+            const request = target.add({
+              storeName: storeName,
+              key: record.key,
+              value: record.value
+            });
+            request.onsuccess = function () {
+              completed++;
+              if (completed === records.length) setResult(completed);
+            };
+          });
         };
       });
     });
+  }
+
+  function addRecord(storeName, key, value) {
+    return addRecordsBatch(storeName, [{ key: key, value: value }]);
   }
 
   function setMeta(record) {
@@ -411,7 +447,9 @@
     factoryStores: FACTORY_STORES,
     begin: begin,
     addLocalStorage: addLocalStorage,
+    addLocalStorageBatch: addLocalStorageBatch,
     addRecord: addRecord,
+    addRecordsBatch: addRecordsBatch,
     writeSnapshot: writeSnapshot,
     readSnapshot: readSnapshot,
     setStatus: setStatus,

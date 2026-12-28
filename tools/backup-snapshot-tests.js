@@ -23,11 +23,13 @@
       var validLocalKeys = snapshot.localStorage.every(function (entry) {
         return Array.isArray(entry) && entry.length === 2 &&
           typeof entry[0] === "string" && typeof entry[1] === "string" &&
-          (entry[0].indexOf("live-factory-") === 0 || entry[0].indexOf("lf-") === 0) &&
-          entry[0] !== "live-factory:editor-lease:v1";
+          (entry[0].indexOf("live-factory-") === 0 || entry[0] === "lf-unlock-v79") &&
+          entry[0] !== "live-factory:editor-lease:v1" &&
+          entry[0] !== "live-factory:maintenance:v1";
       });
       var excludesUnprefixedKey = !snapshot.localStorage.some(function (entry) {
-        return entry[0].indexOf("backup-test-unprefixed-") === 0;
+        return entry[0].indexOf("backup-test-unprefixed-") === 0 ||
+          (entry[0].indexOf("lf-") === 0 && entry[0] !== "lf-unlock-v79");
       });
       var counted = required.reduce(function (sum, name) { return sum + snapshot.stores[name].length; }, 0);
       var lines = [

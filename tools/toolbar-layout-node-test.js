@@ -16,3 +16,9 @@ assert(html.includes('if(open)setTimeout(checkLockedSettings,60)'),'open-menu lo
 const est=84+70+300+262+30; assert(est<844-16,'estimated toolbar width '+est+' too wide');
 assert(ver.version.endsWith('-128')&&html.includes(ver.version)&&sw.includes("VERSION='128'"),'version stamps out of sync');
 console.log('toolbar-layout: PASS (est width '+est+'px < 828px)');
+// Settings button opens the settings panel as in settings-menu-preview.png
+assert(html.includes("$('settingsBtn').addEventListener('click',toggleSettings)"),'settingsBtn must open settings panel');
+assert(/<section id="worldPanel" class="panel" aria-label="הגדרות">/.test(html),'settings panel missing');
+for(const label of ['יחידת מידה','הצמדה לרשת','צירי רצפה','גיבוי אוטומטי','ייבוא וייצוא סידור','גיבוי ושחזור'])
+  assert(html.includes(label),'settings panel missing: '+label);
+console.log('settings-panel: PASS');

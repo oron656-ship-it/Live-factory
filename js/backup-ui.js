@@ -52,8 +52,119 @@
       coordinator: global.LiveFactoryWriteCoordinator,
       manager: global.LiveFactoryBackupManager,
       store: global.LiveFactoryBackupStore,
-      restore: global.LiveFactoryBackupRestore
+      restore: global.LiveFactoryBackupRestore,
+      snapshot: global.LiveFactoryBackupSnapshot,
+      serializer: global.LiveFactoryBackupSerializer,
+      archive: global.LiveFactoryBackupArchive,
+      integrity: global.LiveFactoryBackupIntegrity,
+      staging: global.LiveFactoryRestoreStaging
     };
+  }
+
+  async function runDiagnostics() {
+    if (busy) return;
+    setBusy(true, "מריץ בדיקות רכיבים. נתוני המפעל הפעילים לא ישונו…");
+    var lines = [];
+    var backupId = "diagnostic-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    var restoreId = "diagnostic-restore-" + Date.now().toString(36);
+    var staged = false;
+    var stored = false;
+    async function check(name, task) {
+      try {
+        await task();
+        lines.push("PASS · " + name);
+      } catch (error) {
+        lines.push("FAIL · " + name + " — " + (error && error.message || error));
+      }
+      setMessage(lines.join("\\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+    }
+    try {
+      var m = modules();
+      await check("צילום Snapshot לקריאה בלבד", async function () {
+        var snap = await m.snapshot.capture();
+        m.restore.validateSnapshot(snap);
+      });
+      await check("Serializer: מחזורים, Map ונתון בינארי", async function () {
+        var graph = { label: "diagnostic", blob: new Blob(["simlab-test"]), map: new Map([["k", 7]]) };
+        graph.self = graph;
+        var encoded = m.serializer.encode(graph);
+        var decoded = await m.serializer.decode(encoded.payload, encoded.binaries);
+        if (decoded.self !== decoded || decoded.map.get("k") !== 7 || decoded.blob.size !== 11) {
+          throw new Error("round-trip mismatch");
+        }
+      });
+      await check("SHA-256 ותקינות תוכן", async function () {
+        var blob = new Blob(["integrity-check"]);
+        var digest = await m.integrity.hashBlob(blob);
+        if (!(await m.integrity.verifyBlob(blob, digest))) throw new Error("valid data rejected");
+        digest.root = "tampered";
+        if (await m.integrity.verifyBlob(blob, digest)) throw new Error("tampered digest accepted");
+      });
+      var archiveBlob = null;
+      await check("ZIP: יצירה, CRC וחילוץ סדרתי", async function () {
+        var entries = [
+          { path: "manifest.json", blob: new Blob(['{"test":true}'], { type: "application/json" }) },
+          { path: "blobs/00000001.bin", blob: new Blob([new Uint8Array([0, 1, 2, 255])]) }
+        ];
+        archiveBlob = await m.archive.create(entries, global.zipjs || global.zip);
+        var seen = [];
+        var metadata = await m.archive.open(archiveBlob, global.zipjs || global.zip, {
+          onEntry: async function (entry) { seen.push({ path: entry.path, size: entry.blob.size }); }
+        });
+        if (metadata.length !== 2 || seen.length !== 2 || seen[1].size !== 4) {
+          throw new Error("archive round-trip mismatch");
+        }
+      });
+      await check("Backup DB: שמירה, קריאה ומחיקה של רשומת בדיקה", async function () {
+        if (!archiveBlob) throw new Error("ZIP test did not produce an archive");
+        var record = {
+          id: backupId, type: "regular", status: "building",
+          createdAt: new Date().toISOString(), appVersion: "diagnostic",
+          format: "LIVE-FACTORY-SIMLAB", formatVersion: 1,
+          size: archiveBlob.size, recordCounts: {}, integrity: { root: "diagnostic" },
+          archive: archiveBlob, source: "diagnostic"
+        };
+        await m.store.addBackup(record);
+        stored = true;
+        var readBack = await m.store.getBackup(backupId);
+        if (!readBack || readBack.archive.size !== archiveBlob.size) throw new Error("archive readback mismatch");
+        await m.store.markBackupValid(backupId, { root: "diagnostic-valid" });
+        await m.store.deleteBackup(backupId);
+        stored = false;
+      });
+      await check("Staging DB: כתיבה, קריאה וניקוי ללא שינוי המפעל", async function () {
+        var sample = {
+          localStorage: [["live-factory-diagnostic-test", "raw"]],
+          storeNames: ["equipment", "versions", "blobs", "sources", "licenses", "meta"],
+          stores: { equipment: [{ id: restoreId }], versions: [], blobs: [], sources: [], licenses: [], meta: [] }
+        };
+        await m.staging.begin(restoreId, { source: "diagnostic" });
+        staged = true;
+        await m.staging.writeSnapshot(restoreId, sample);
+        var readBack = await m.staging.readSnapshot(restoreId);
+        if (readBack.localStorage[0][1] !== "raw" || readBack.stores.equipment[0].id !== restoreId) {
+          throw new Error("staging readback mismatch");
+        }
+        await m.staging.setStatus(restoreId, "completed");
+        await m.staging.clear();
+        staged = false;
+      });
+      if (!lines.some(function (line) { return line.indexOf("FAIL") === 0; })) {
+        lines.push("הבדיקות הסתיימו. לא בוצע שחזור ולא שונו נתוני המפעל.");
+      } else {
+        lines.push("נמצאו כשלים. לא בוצע שחזור ולא שונו נתוני המפעל.");
+      }
+      setMessage(lines.join("\\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+    } finally {
+      if (stored) {
+        try { await modules().store.deleteBackup(backupId, { allowBuilding: true }); } catch (_) {}
+      }
+      if (staged) {
+        try { await modules().staging.setStatus(restoreId, "rolled_back"); } catch (_) {}
+        try { await modules().staging.clear(); } catch (_) {}
+      }
+      setBusy(false);
+    }
   }
 
   function buildPanel() {
@@ -87,6 +198,7 @@
     panel.appendChild(el("div", "שלושה גיבויים מלאים ועצמאיים נשמרים במכשיר. לפני שחזור נוצר גיבוי הגנה.", "lf-warning"));
     var actions = el("div", undefined, "lf-backup-row");
     actions.appendChild(button("צור גיבוי מלא", createBackup));
+    actions.appendChild(button("בדיקת מערכת", runDiagnostics));
     actions.appendChild(button("רענן רשימה", refresh));
     panel.appendChild(actions);
 

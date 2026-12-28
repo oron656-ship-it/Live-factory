@@ -1,40 +1,107 @@
-const CACHE='live-factory-2026-12-28-pwa-115';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
-self.addEventListener('install',e=>{
-  // Download and WAIT: no skipWaiting here. The new version applies
-  // only when the user taps "סיימתי, אפשר לעדכן" in the page.
-  // Fetch every asset bypassing the HTTP cache (GitHub Pages sends
-  // max-age=600): addAll could precache the OLD index.html, so the
-  // "new" version would still show the old version stamp. Individual
-  // puts: one failed icon must not fail the whole install.
-  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(u=>
-    fetch(u+(u.indexOf('?')<0?'?v=115':''),{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})
-  ))));
+const CACHE_PREFIX='live-factory-pwa-';
+const CACHE=CACHE_PREFIX+'2026-12-28-v116';
+const LEGACY_CACHE='live-factory-2026-12-28-pwa-115';
+const VERSION='116';
+
+const ASSETS=[
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './vendor/zip.min.js',
+  './js/backup-serializer.js',
+  './js/backup-archive.js',
+  './js/backup-integrity.js',
+  './js/backup-store.js',
+  './js/backup-snapshot.js',
+  './js/restore-staging.js',
+  './js/backup-manager.js',
+  './js/restore-manager.js',
+  './js/backup-restore.js',
+  './js/backup-ui.js'
+];
+const OPTIONAL_ASSETS=['./icon-180.svg','./icon-192.svg','./icon-512.svg'];
+
+self.addEventListener('install',event=>{
+  // Critical app code must be fully cached before this worker can wait.
+  // A failed download rejects installation and leaves the active version intact.
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await Promise.all(ASSETS.map(async url=>{
+      const response=await fetch(url+(url.includes('?')?'&':'?')+'v='+VERSION,{cache:'no-store'});
+      if(!response.ok)throw new Error('Precache failed: '+url+' ('+response.status+')');
+      await cache.put(url,response);
+    }));
+    // Icons are optional; an icon failure must not block the application update.
+    await Promise.all(OPTIONAL_ASSETS.map(async url=>{
+      try{
+        const response=await fetch(url+'?v='+VERSION,{cache:'no-store'});
+        if(response.ok)await cache.put(url,response);
+      }catch(_){}
+    }));
+  })());
 });
-self.addEventListener('message',e=>{
-  if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting();
+
+self.addEventListener('message',event=>{
+  if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting();
 });
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  // version.json must always come fresh from the network, never from
-  // cache, or the update button may never appear.
-  if(new URL(e.request.url).pathname.endsWith('/version.json')){
-    e.respondWith(fetch(e.request,{cache:'no-store'}));
+
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys
+      .filter(key=>key!==CACHE&&(key.startsWith(CACHE_PREFIX)||key===LEGACY_CACHE))
+      .map(key=>caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch',event=>{
+  if(event.request.method!=='GET')return;
+  const url=new URL(event.request.url);
+
+  // Version discovery is always network-only.
+  if(url.pathname.endsWith('/version.json')){
+    event.respondWith(fetch(event.request,{cache:'no-store'}));
     return;
   }
-  // Cache-first, including documents: the running version stays exactly
-  // as-is until the user applies a waiting update. Network is only a
-  // fallback when nothing is cached yet.
-  if(e.request.mode==='navigate'){
-    // After his update tap the page reloads with ?update=... : serve the
-    // newest document from the network, never the old cache.
-    if(new URL(e.request.url).searchParams.has('update')){
-      e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;}).catch(()=>caches.match('./index.html')));
+
+  // All cache reads/writes are scoped to this application's current cache.
+  if(event.request.mode==='navigate'){
+    if(url.searchParams.has('update')){
+      event.respondWith((async()=>{
+        try{
+          const response=await fetch(event.request,{cache:'no-store'});
+          if(response.ok){
+            const cache=await caches.open(CACHE);
+            await cache.put('./index.html',response.clone());
+          }
+          return response;
+        }catch(error){
+          const cache=await caches.open(CACHE);
+          const fallback=await cache.match('./index.html');
+          if(fallback)return fallback;
+          throw error;
+        }
+      })());
       return;
     }
-    e.respondWith(caches.match('./index.html').then(hit=>hit||fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;})));
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      const cached=await cache.match('./index.html');
+      if(cached)return cached;
+      const response=await fetch(event.request);
+      if(response.ok)await cache.put('./index.html',response.clone());
+      return response;
+    })());
     return;
   }
-  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r;})));
+
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(event.request);
+    if(cached)return cached;
+    const response=await fetch(event.request);
+    if(response.ok&&url.origin===self.location.origin)await cache.put(event.request,response.clone());
+    return response;
+  })());
 });

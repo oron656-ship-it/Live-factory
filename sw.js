@@ -1,40 +1,82 @@
-const CACHE='live-factory-2026-12-28-pwa-115';
+const CACHE_PREFIX='live-factory-';
+const CACHE='live-factory-2026-12-28-pwa-116-cachefix1';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-180.svg','./icon-192.svg','./icon-512.svg'];
-self.addEventListener('install',e=>{
-  // Download and WAIT: no skipWaiting here. The new version applies
-  // only when the user taps "סיימתי, אפשר לעדכן" in the page.
-  // Fetch every asset bypassing the HTTP cache (GitHub Pages sends
-  // max-age=600): addAll could precache the OLD index.html, so the
-  // "new" version would still show the old version stamp. Individual
-  // puts: one failed icon must not fail the whole install.
-  e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(u=>
-    fetch(u+(u.indexOf('?')<0?'?v=115':''),{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r);}).catch(()=>{})
-  ))));
+
+self.addEventListener('install',event=>{
+  // Keep the current worker active until the user explicitly approves the update.
+  // A failed core asset must fail installation; the previous cache remains usable.
+  event.waitUntil(
+    caches.open(CACHE).then(cache=>{
+      return Promise.all(ASSETS.map(url=>{
+        const requestUrl=url+(url.indexOf('?')<0?'?v=116':'&v=116');
+        return fetch(requestUrl,{cache:'no-store'}).then(response=>{
+          if(!response.ok)throw new Error('Precache failed: '+url+' ('+response.status+')');
+          return cache.put(url,response);
+        });
+      })).catch(error=>{
+        return caches.delete(CACHE).then(()=>{throw error;});
+      });
+    })
+  );
 });
-self.addEventListener('message',e=>{
-  if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting();
+
+self.addEventListener('message',event=>{
+  if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting();
 });
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  // version.json must always come fresh from the network, never from
-  // cache, or the update button may never appear.
-  if(new URL(e.request.url).pathname.endsWith('/version.json')){
-    e.respondWith(fetch(e.request,{cache:'no-store'}));
+
+self.addEventListener('activate',event=>{
+  event.waitUntil(
+    caches.keys().then(keys=>Promise.all(keys
+      // Only remove caches explicitly owned by this application.
+      .filter(key=>key.indexOf(CACHE_PREFIX)===0&&key!==CACHE)
+      .map(key=>caches.delete(key))
+    )).then(()=>self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin)return;
+
+  // The version manifest is always checked against the network.
+  if(url.pathname.endsWith('/version.json')){
+    event.respondWith(fetch(request,{cache:'no-store'}));
     return;
   }
-  // Cache-first, including documents: the running version stays exactly
-  // as-is until the user applies a waiting update. Network is only a
-  // fallback when nothing is cached yet.
-  if(e.request.mode==='navigate'){
-    // After his update tap the page reloads with ?update=... : serve the
-    // newest document from the network, never the old cache.
-    if(new URL(e.request.url).searchParams.has('update')){
-      e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;}).catch(()=>caches.match('./index.html')));
-      return;
+
+  event.respondWith(caches.open(CACHE).then(cache=>{
+    if(request.mode==='navigate'){
+      // An approved update requests the newest HTML from the network.
+      if(url.searchParams.has('update')){
+        return fetch(request,{cache:'no-store'}).then(response=>{
+          if(!response.ok)throw new Error('Update navigation failed: '+response.status);
+          const copy=response.clone();
+          return cache.put('./index.html',copy).then(()=>response);
+        }).catch(()=>cache.match('./index.html'));
+      }
+      return cache.match('./index.html').then(hit=>{
+        if(hit)return hit;
+        return fetch(request).then(response=>{
+          if(response.ok){
+            const copy=response.clone();
+            return cache.put('./index.html',copy).then(()=>response);
+          }
+          return response;
+        });
+      });
     }
-    e.respondWith(caches.match('./index.html').then(hit=>hit||fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r;})));
-    return;
-  }
-  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));return r;})));
+
+    return cache.match(request).then(hit=>{
+      if(hit)return hit;
+      return fetch(request).then(response=>{
+        if(response.ok){
+          const copy=response.clone();
+          return cache.put(request,copy).then(()=>response);
+        }
+        return response;
+      });
+    });
+  }));
 });

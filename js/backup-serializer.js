@@ -207,23 +207,26 @@
     }
 
     function resolve(token) {
-      if (!token || typeof token !== "object") fail("invalid value token");
+      if (!token || typeof token !== "object" || Array.isArray(token)) fail("invalid value token");
       if (Object.prototype.hasOwnProperty.call(token, "r")) {
-        if (!Number.isInteger(token.r) || token.r < 0 || token.r >= objects.length) fail("invalid reference");
+        if (Object.keys(token).length !== 1 || !Number.isInteger(token.r) || token.r < 0 || token.r >= objects.length) fail("invalid reference");
         return objects[token.r];
       }
       switch (token.p) {
-        case "null": return null;
-        case "undefined": return undefined;
-        case "string": return token.v;
-        case "boolean": return token.v;
+        case "null": if (Object.keys(token).length !== 1) fail("invalid null token"); return null;
+        case "undefined": if (Object.keys(token).length !== 1) fail("invalid undefined token"); return undefined;
+        case "string": if (typeof token.v !== "string") fail("invalid string token"); return token.v;
+        case "boolean": if (typeof token.v !== "boolean") fail("invalid boolean token"); return token.v;
         case "number":
           if (token.v === "NaN") return NaN;
           if (token.v === "Infinity") return Infinity;
           if (token.v === "-Infinity") return -Infinity;
           if (token.v === "-0") return -0;
+          if (typeof token.v !== "number" || !Number.isFinite(token.v)) fail("invalid number token");
           return token.v;
-        case "bigint": return BigInt(token.v);
+        case "bigint":
+          if (typeof token.v !== "string" || !/^-?(0|[1-9][0-9]*)$/.test(token.v) || typeof BigInt !== "function") fail("invalid bigint token");
+          return BigInt(token.v);
         default: fail("unknown primitive token");
       }
     }

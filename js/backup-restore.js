@@ -312,11 +312,14 @@
       error: null
     };
     var stageWritten = false;
+    var releaseMaintenance = null;
+    var keepMaintenance = false;
     try {
       var validated = await m.manager.validateArchive(archiveBlob);
       var targetSnapshot = validated.snapshot;
       validateSnapshot(targetSnapshot);
 
+      releaseMaintenance = await m.coordinator.beginMaintenance();
       var protection = await m.manager.createBackup({ type: "protection" });
       protectionId = protection.backup.id;
       log.protectionBackupId = protectionId;
@@ -359,6 +362,7 @@
           log.lastCompletedStep = "protection_restore_unavailable";
           log.updatedAt = new Date().toISOString();
           try { await m.store.putRecovery(log); } catch (_) {}
+          keepMaintenance = true;
           throw new Error("לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. יש לעצור עבודה עד להתאוששות: " + log.error);
         }
       } else if (log.status === "prepared") {
@@ -371,6 +375,7 @@
       throw error;
     } finally {
       busy = false;
+      if (releaseMaintenance && !keepMaintenance) releaseMaintenance();
       if (stageWritten) {
         try { await deleteStagingDatabase(); } catch (_) {}
       }
@@ -403,6 +408,8 @@
   async function recoverPending() {
     if (busy) fail("פעולת שחזור אחרת כבר מתבצעת.");
     var m = modules();
+    var releaseMaintenance = await m.coordinator.beginMaintenance();
+    var keepMaintenance = false;
     var pending = (await m.store.listRecovery()).filter(function (record) {
       return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
     });
@@ -424,6 +431,7 @@
           log.error = String(error && error.message || error);
           log.updatedAt = new Date().toISOString();
           try { await m.store.putRecovery(log); } catch (_) {}
+          keepMaintenance = true;
           throw new Error("נדרשת התאוששות ידנית. לא ניתן לאשר שהמפעל חזר למצב תקין: " + log.error);
         }
       }
@@ -431,6 +439,7 @@
       return { recovered: recovered };
     } finally {
       busy = false;
+      if (!keepMaintenance) releaseMaintenance();
     }
   }
 

@@ -31,4 +31,9 @@ assert(/version\.json/.test(html),'version check missing');
 assert(ui.includes('AUTO_MIN_GAP_MS = 10 * 60 * 1000'),'auto gap');
 assert(ui.includes('צור גיבוי מלא')||ui.includes('גיבוי מלא'),'manual backup');
 assert(ui.includes('MEGA'),'mega missing');
+// settings easy scroll lock v132: both-axis pan + momentum + touch isolation
+assert((html.match(/-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y/g)||[]).length>=2,'settings/events easy scroll missing');
+assert(html.includes('#settingsPanel *,#eventsPanel *{touch-action:pan-x pan-y}'),'panel children block scroll');
+assert(html.includes("'settingsPanel','eventsPanel'"),'panels touch isolation missing');
+assert(html.includes("id:'settingsScroll'"),'settingsScroll locked check missing');
 console.log('today-regressions: PASS');

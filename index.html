@@ -732,9 +732,12 @@
      World button/panel unchanged. */
   #settingsPanel{position:fixed;z-index:23;left:calc(86px + env(safe-area-inset-left,0px));
     top:calc(74px + env(safe-area-inset-top,0px));width:300px;padding:10px 12px;display:none;
-    max-height:calc(100dvh - 96px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+    max-height:calc(100dvh - 96px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:thin;
     background:#ffffff;border:2px solid #5b8db4;border-radius:14px}
   #settingsPanel.open{display:block}
+  #settingsPanel *,#eventsPanel *{touch-action:pan-x pan-y}
+  #settingsPanel::-webkit-scrollbar,#eventsPanel::-webkit-scrollbar{width:6px}
+  #settingsPanel::-webkit-scrollbar-thumb,#eventsPanel::-webkit-scrollbar-thumb{background:#9dbfd8;border-radius:3px}
   #settingsPanel h2{margin:0 0 4px;font-size:17px;color:#0b3a5c;display:flex;align-items:center}
   #settingsPanel h2 button{margin-inline-start:auto;min-width:34px;min-height:34px;border-radius:9px;
     background:#e3eef7;color:#0b3a5c;font-size:15px;font-weight:800;border:0}
@@ -748,7 +751,7 @@
     background:#e3eef7;color:#0b3a5c;font-size:13px;font-weight:800}
   #eventsPanel{position:fixed;z-index:24;left:calc(86px + env(safe-area-inset-left,0px));
     top:calc(74px + env(safe-area-inset-top,0px));width:320px;padding:10px 12px;display:none;
-    max-height:calc(100dvh - 96px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+    max-height:calc(100dvh - 96px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:thin;
     background:#ffffff;border:2px solid #5b8db4;border-radius:14px}
   #eventsPanel.open{display:block}
   #eventsPanel h2{margin:0 0 4px;font-size:17px;color:#0b3a5c;display:flex;align-items:center}
@@ -791,7 +794,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-131">
+<meta name="live-factory-version" content="2026-12-29-pwa-132">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -931,7 +934,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 131</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 132</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -8187,6 +8190,7 @@ var LOCKED_SETTINGS=[
        return r.width>0&&r.left>=tr.left-1&&r.right<=tr.right+1&&r.top>=tr.top-1&&r.bottom<=tr.bottom+1;
      });
    }},
+  {id:'settingsScroll',he:'גלילת הגדרות קלה',ok:function(){var p=$('settingsPanel');if(!p)return false;var c=getComputedStyle(p);return c.overflowY==='auto'&&c.touchAction.indexOf('pan')>=0;}},
   {id:'eventsInSettings',he:'אירועים ובדיקה בתוך הגדרות',ok:function(){return !!$('settingsEventsBtn')&&!!$('eventsPanel')&&$('settingsPanel').contains($('settingsEventsBtn'));}},
   {id:'settingsPreview',he:'הגדרות כמו ההדמיה, עמודה אחת',ok:function(){var p=$('settingsPanel');return !!p&&!!$('settingsBtn')&&p.textContent.indexOf('יחידות מידה')>=0&&p.textContent.indexOf('גיבוי אוטומטי')>=0;}},
   {id:'worldVisible',he:'תפריט עולם גלוי',ok:function(){return !!$('worldPanel')&&!!$('worldBtn');}},
@@ -8804,7 +8808,7 @@ $('importYes').addEventListener('click',function(){
 });
 
 /* stop menu touches from reaching canvas handlers */
-['toolbar','palette','selMenu','sideBtns','joy','alignBtn','worldPanel','navBar'].forEach(function(id){
+['toolbar','palette','selMenu','sideBtns','joy','alignBtn','worldPanel','settingsPanel','eventsPanel','navBar'].forEach(function(id){
   ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(t){
     $(id).addEventListener(t,function(e){e.stopPropagation();},{passive:true});
   });

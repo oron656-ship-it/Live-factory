@@ -35,6 +35,22 @@
         assert(bytes.length === 4 && bytes[3] === 255, "binary bytes changed");
       });
 
+      await test("supports sequential extraction callbacks without retaining all Blobs", async function () {
+        const archive = await api.create([
+          { path: "first.txt", blob: new Blob(["first"]) },
+          { path: "second.txt", blob: new Blob(["second"]) }
+        ], zip);
+        const seen = [];
+        const metadata = await api.open(archive, zip, {
+          onEntry: async function (entry) {
+            seen.push({ path: entry.path, text: await entry.blob.text() });
+          }
+        });
+        assert(seen.length === 2, "callback did not receive every entry");
+        assert(seen[0].text === "first" && seen[1].text === "second", "callback order or bytes changed");
+        assert(metadata.length === 2 && !("blob" in metadata[0]), "streaming mode retained extracted Blobs");
+      });
+
       await test("rejects traversal and duplicate case-insensitive paths", async function () {
         let traversal = false;
         try { api.validatePath("../escape"); } catch (error) { traversal = true; }

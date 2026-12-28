@@ -155,6 +155,9 @@
         lines.push("נמצאו כשלים. לא בוצע שחזור ולא שונו נתוני המפעל.");
       }
       setMessage(lines.join("\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+    } catch (error) {
+      lines.push("FAIL · בדיקת המערכת — " + (error && error.message || error));
+      setMessage(lines.join("\n"), true);
     } finally {
       if (stored) {
         try { if (m) await m.store.deleteBackup(backupId, { allowBuilding: true }); } catch (_) {}

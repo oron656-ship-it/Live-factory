@@ -145,8 +145,7 @@
     return storeName === "meta" ? value.key : value.id;
   }
 
-  async function fillStaging(restoreId, snapshot, metadata, staging) {
-    await staging.begin(restoreId, metadata);
+  async function fillStaging(snapshot, metadata, staging) {
     for (let offset = 0; offset < snapshot.localStorage.length; offset += 1000) {
       await staging.addLocalStorageBatch(snapshot.localStorage.slice(offset, offset + 1000));
     }
@@ -220,7 +219,8 @@
         const names = Array.from(db.objectStoreNames);
         const missing = LIBRARY_STORES.filter(function (name) { return names.indexOf(name) === -1; });
         if (!names.length && !hasRecords) {
-          finish(null, db);
+          finish(null, null);
+          try { db.close(); } catch (_) {}
           return;
         }
         if (missing.length || names.length !== LIBRARY_STORES.length) {
@@ -320,7 +320,7 @@
   async function captureAndVerify(expected, modules) {
     const actual = await modules.snapshot.capture();
     const expectedHash = await fingerprintSnapshot(expected, modules);
-    const actualHash = await fingerprintSnapshot(actual, modules);
+    const actualHash = await fingerprintSnapshot(actual.snapshot, modules);
     if (expectedHash !== actualHash) fail("בדיקת הנתונים לאחר השחזור נכשלה.");
     return true;
   }
@@ -368,8 +368,7 @@
       manifest: verified.manifest,
       recordCounts: recordCounts,
       archiveSize: archiveBlob.size,
-      entryCount: verified.entryCount,
-      snapshot: verified.snapshot
+      entryCount: verified.entryCount
     };
   }
 
@@ -418,8 +417,9 @@
         protectionBackupId: protectionBackupId,
         recordCounts: recordCounts
       };
-      await fillStaging(restoreId, targetSnapshot, stageMetadata, modules.staging);
+      await modules.staging.begin(restoreId, stageMetadata);
       stageStarted = true;
+      await fillStaging(targetSnapshot, stageMetadata, modules.staging);
 
       const now = new Date().toISOString();
       recoveryRecord = {

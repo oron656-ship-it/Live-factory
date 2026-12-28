@@ -295,7 +295,8 @@
 
   async function loadProtectionSnapshot(id, modulesRef) {
     var record = await modulesRef.store.getBackup(id);
-    if (!record || record.type !== "protection" || record.status !== "valid") {
+    if (!record || record.type !== "protection" || record.status !== "valid" ||
+        !(await modulesRef.integrity.verifyBlob(record.archive, record.integrity))) {
       fail("גיבוי ההגנה לפני השחזור חסר או אינו תקין.");
     }
     var verified = await modulesRef.manager.validateStoredBackup(record.archive);
@@ -448,7 +449,10 @@
   async function restoreFromBackup(id) {
     var m = modules();
     var record = await m.store.getBackup(id);
-    if (!record || record.status !== "valid") fail("הגיבוי המקומי לא נמצא או אינו תקין.");
+    if (!record || record.status !== "valid" ||
+        !(await m.integrity.verifyBlob(record.archive, record.integrity))) {
+      fail("הגיבוי המקומי לא נמצא או אינו תקין.");
+    }
     return restoreArchive(record.archive, "local:" + id, true);
   }
 

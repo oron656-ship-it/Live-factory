@@ -1,0 +1,76 @@
+(function () {
+  "use strict";
+  const output = document.getElementById("result");
+  const button = document.getElementById("run");
+
+  function assert(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  button.addEventListener("click", async function () {
+    button.disabled = true;
+    const lines = [];
+    let passed = 0, failed = 0;
+    async function test(name, fn) {
+      try { await fn(); passed++; lines.push("PASS  " + name); }
+      catch (error) { failed++; lines.push("FAIL  " + name + " — " + (error && error.message || error)); }
+      output.textContent = lines.join("\n");
+    }
+
+    try {
+      const api = window.LiveFactoryBackupArchive;
+      assert(api, "archive adapter did not load");
+      const zip = await import("https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.31.0/+esm");
+
+      await test("create and reopen mixed text/binary archive", async function () {
+        const entries = [
+          { path: "manifest.json", blob: new Blob(['{"format":"simlab"}'], { type: "application/json" }), compression: "deflate" },
+          { path: "blobs/00000001.bin", blob: new Blob([new Uint8Array([0, 1, 2, 255])]), compression: "store" }
+        ];
+        const archive = await api.create(entries, zip);
+        const opened = await api.open(archive, zip);
+        assert(opened.length === 2, "entry count changed");
+        assert(await opened[0].blob.text() === '{"format":"simlab"}', "manifest bytes changed");
+        const bytes = new Uint8Array(await opened[1].blob.arrayBuffer());
+        assert(bytes.length === 4 && bytes[3] === 255, "binary bytes changed");
+      });
+
+      await test("rejects traversal and duplicate case-insensitive paths", async function () {
+        let traversal = false;
+        try { api.validatePath("../escape"); } catch (error) { traversal = true; }
+        assert(traversal, "traversal path accepted");
+        let duplicate = false;
+        try {
+          await api.create([
+            { path: "manifest.json", blob: new Blob(["a"]) },
+            { path: "MANIFEST.JSON", blob: new Blob(["b"]) }
+          ], zip);
+        } catch (error) { duplicate = /duplicate/.test(error.message); }
+        assert(duplicate, "case-insensitive duplicate accepted");
+      });
+
+      await test("rejects archive size limit before extraction", async function () {
+        let rejected = false;
+        try {
+          await api.create([{ path: "large.bin", blob: new Blob([new Uint8Array(32)]) }], zip,
+            { limits: { maxEntryBytes: 16 } });
+        } catch (error) { rejected = /size limit/.test(error.message); }
+        assert(rejected, "entry size limit was not enforced");
+      });
+
+      await test("rejects invalid input archive", async function () {
+        let rejected = false;
+        try { await api.open(new Blob(["not a zip"]), zip); } catch (error) { rejected = true; }
+        assert(rejected, "invalid ZIP was accepted");
+      });
+    } catch (error) {
+      failed++;
+      lines.push("FATAL  " + (error && error.stack || error));
+    }
+
+    lines.push("");
+    lines.push("RESULT: " + passed + " passed, " + failed + " failed");
+    output.textContent = lines.join("\n");
+    button.disabled = false;
+  });
+})();

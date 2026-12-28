@@ -318,7 +318,8 @@
           try {
             snapshot.localStorage.forEach(function (entry) {
               if (!Array.isArray(entry) || entry.length !== 2 ||
-                  typeof entry[0] !== "string" || typeof entry[1] !== "string") {
+                  typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
+                  entry[0] === "live-factory:editor-lease:v1") {
                 throw new Error("Invalid LocalStorage entry in staging snapshot.");
               }
               localStore.add({ key: entry[0], rawValue: entry[1] });

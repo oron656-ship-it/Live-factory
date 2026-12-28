@@ -411,7 +411,9 @@
           session.updatedAt = new Date().toISOString();
           if (patch && typeof patch === "object") {
             Object.keys(patch).forEach(function (key) {
-              if (key !== "key" && key !== "restoreId") session[key] = patch[key];
+              if (key !== "key" && key !== "restoreId" && key !== "status" && key !== "updatedAt") {
+                session[key] = patch[key];
+              }
             });
           }
           const update = store.put(session);

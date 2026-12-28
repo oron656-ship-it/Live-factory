@@ -17,10 +17,11 @@
     ].forEach(function (key) { original[key] = window[key]; });
 
     var records = [];
+    var recoveryRows = [];
     var archiveEntries = new WeakMap();
     var failValidation = false;
     var failDelete = false;
-    function reset() { records = []; failValidation = false; failDelete = false; }
+    function reset() { records = []; recoveryRows = []; failValidation = false; failDelete = false; }
     var snapshot = {
       localStorage: [["live-factory-test", "raw-value"]],
       storeNames: ["equipment", "versions", "blobs", "sources", "licenses", "meta"],
@@ -76,7 +77,8 @@
           return { id: record.id, type: record.type, status: record.status, createdAt: record.createdAt };
         });
       },
-      deleteBackup: async function (id) {
+      listRecovery: async function () { return recoveryRows.slice(); },
+      deleteBackup: async function (id, options) {
         if (failDelete) throw new Error("simulated delete failure");
         records = records.filter(function (record) { return record.id !== id; });
       }
@@ -116,6 +118,21 @@
         }
         await window.LiveFactoryBackupManager.createBackup();
         assert(records.some(function (record) { return record.id === "protect-1"; }), "protection backup was deleted");
+      });
+      await test("retains three newest protection backups and pins active recovery backups", async function () {
+        reset();
+        for (var i = 1; i <= 4; i++) {
+          records.push({ id: "protect-old-" + i, type: "protection", status: "valid",
+            createdAt: "2026-01-0" + i, archive: new Blob(["protect"]) });
+        }
+        recoveryRows.push({ restoreId: "restore-pending", status: "applying",
+          protectionBackupId: "protect-old-1" });
+        var result = await window.LiveFactoryBackupManager.createBackup({ type: "protection" });
+        assert(result.backup.type === "protection", "new protection backup was not created");
+        var protections = records.filter(function (record) { return record.type === "protection" && record.status === "valid"; });
+        assert(protections.length === 4, "expected newest three plus one pinned active-recovery backup");
+        assert(records.some(function (record) { return record.id === "protect-old-1"; }), "active recovery protection backup was deleted");
+        assert(!records.some(function (record) { return record.id === "protect-old-2"; }), "obsolete unpinned protection backup was retained");
       });
       await test("failed validation removes only the temporary building backup", async function () {
         reset();

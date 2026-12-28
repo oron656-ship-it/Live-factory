@@ -262,6 +262,42 @@
 
 
 
+  async function startupRecovery() {
+    var gate = el("div", "בודק אם נדרשת התאוששות של נתוני המפעל…");
+    gate.id = "lf-startup-recovery-gate";
+    gate.dir = "rtl";
+    gate.style.cssText = "position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.94);color:#fff;text-align:center;font:700 16px/1.7 system-ui";
+    document.body.appendChild(gate);
+
+    var coordinator = null;
+    for (var attempt = 0; attempt < 60; attempt++) {
+      coordinator = global.LiveFactoryWriteCoordinator;
+      if (coordinator) break;
+      await new Promise(function (resolve) { global.setTimeout(resolve, 100); });
+    }
+
+    try {
+      if (!coordinator || !global.LiveFactoryBackupRestore ||
+          typeof global.LiveFactoryBackupRestore.checkStartupRecovery !== "function") {
+        throw new Error("מודולי ההתאוששות לא נטענו. העריכה נשארת חסומה כדי להגן על הנתונים.");
+      }
+      var result = await global.LiveFactoryBackupRestore.checkStartupRecovery();
+      if (result && result.recovered) {
+        gate.textContent = "ההתאוששות הושלמה. טוען מחדש את נתוני המפעל…";
+        global.location.reload();
+        return;
+      }
+      if (gate.parentNode) gate.parentNode.removeChild(gate);
+    } catch (error) {
+      gate.textContent = "נדרשת התאוששות של נתוני המפעל. העבודה נשארת חסומה עד להשלמת בדיקה בטוחה. " +
+        (error && error.message || error);
+      gate.style.background = "rgba(55,12,18,.97)";
+      if (coordinator && typeof coordinator.enterRecoveryMode === "function") {
+        coordinator.enterRecoveryMode("נדרשת התאוששות. יש לפתור את מצב השחזור לפני חידוש העריכה.");
+      }
+    }
+  }
 
   buildPanel();
+  startupRecovery();
 })(window);

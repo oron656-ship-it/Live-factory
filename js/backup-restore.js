@@ -108,9 +108,20 @@
 
   async function checkStageSpace(snapshot, archiveSize) {
     try {
-      if (!global.navigator.storage || typeof global.navigator.storage.estimate !== "function") return;
+      var binaryBytes0 = Number.isFinite(snapshot.binaryBytes) ? snapshot.binaryBytes : 0;
+      if (!global.navigator.storage || typeof global.navigator.storage.estimate !== "function") {
+        if (binaryBytes0 + archiveSize > 32 * 1024 * 1024) {
+          fail("לא ניתן לאמת מקום פנוי לשחזור גדול בדפדפן זה. לא בוצע שינוי במפעל.");
+        }
+        return;
+      }
       var estimate = await global.navigator.storage.estimate();
-      if (!estimate || !Number.isFinite(estimate.quota) || !Number.isFinite(estimate.usage)) return;
+      if (!estimate || !Number.isFinite(estimate.quota) || !Number.isFinite(estimate.usage)) {
+        if (binaryBytes0 + archiveSize > 32 * 1024 * 1024) {
+          fail("לא ניתן לאמת מקום פנוי לשחזור גדול בדפדפן זה. לא בוצע שינוי במפעל.");
+        }
+        return;
+      }
       var available = Math.max(0, estimate.quota - estimate.usage);
       var binaryBytes = Number.isFinite(snapshot.binaryBytes) ? snapshot.binaryBytes : 0;
       var required = Math.max(10 * 1024 * 1024, Math.ceil(binaryBytes * 1.25) + archiveSize);
@@ -358,6 +369,7 @@
       error: null
     };
     var stageWritten = false;
+    var mutationStarted = false;
     var releaseMaintenance = null;
     var keepMaintenance = false;
     try {
@@ -406,6 +418,7 @@
       await m.store.putRecovery(log);
       await m.staging.setStatus(restoreId, "applying");
 
+      mutationStarted = true;
       await applySnapshot(stagedSnapshot, m.coordinator);
       log.status = "verifying";
       log.updatedAt = new Date().toISOString();
@@ -419,10 +432,11 @@
       log.lastCompletedStep = "active_data_verified";
       await m.store.putRecovery(log);
       await m.staging.setStatus(restoreId, "completed");
+      try { await m.staging.clear(); } catch (_) {}
       keepMaintenance = true;
       return { restoreId: restoreId, status: "completed", protectionBackupId: protectionId };
     } catch (error) {
-      if (protectionId) {
+      if (protectionId && mutationStarted) {
         try {
           var protectionData = await loadProtectionSnapshot(protectionId, m);
           await rollback(protectionData, m.coordinator, log, m.store, m.staging);
@@ -439,7 +453,7 @@
           );
           throw new Error("לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. יש לעצור עבודה עד להתאוששות: " + log.error);
         }
-      } else if (log.status === "prepared") {
+      } else if (!mutationStarted) {
         log.status = "rolled_back";
         log.error = String(error && error.message || error);
         log.updatedAt = new Date().toISOString();

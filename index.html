@@ -5735,6 +5735,7 @@ three/build/three.module.js:
   var maintenanceApp = null;
   var maintenancePreviousPointerEvents = "";
   var maintenanceHeartbeatTimer = null;
+  var operationDepth = 0;
   var remoteMaintenanceTimer = null;
   var remoteMaintenance = false;
 
@@ -6108,6 +6109,8 @@ three/build/three.module.js:
     if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
     if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
     var run = function () {
+      if (recoveryLocked) throw new Error("שמירות חסומות עד להשלמת התאוששות.");
+      if (maintenance && operationDepth === 0) throw new Error("שמירות חדשות חסומות בזמן שחזור נתונים.");
       if (!editor) throw new Error("Editor ownership was lost before the write lock was acquired.");
       if (!supported && !verifyFallbackOwnership()) throw new Error("Fallback editor lease was lost; write blocked.");
       return Promise.resolve().then(task).then(function (value) {
@@ -6120,7 +6123,14 @@ three/build/three.module.js:
     };
     var promise;
     try {
-      promise = supported ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run) : run();
+      if (operationDepth > 0) promise = run();
+      else if (supported && typeof AbortController === "function") {
+        var controller = new AbortController();
+        var timer = global.setTimeout(function () { controller.abort(); }, 30000);
+        promise = navigator.locks.request(WRITE_LOCK, { mode: "exclusive", signal: controller.signal }, run)
+          .then(function (v) { global.clearTimeout(timer); return v; },
+                function (e) { global.clearTimeout(timer); throw e; });
+      } else promise = supported ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run) : run();
     } catch (error) {
       promise = Promise.reject(error);
       errors.set(String(key), error);
@@ -6133,10 +6143,13 @@ three/build/three.module.js:
   function withOperationLock(key, task) {
     if (!canBackupRestore()) return Promise.reject(new Error("Backup and restore require Web Locks and the active editor tab."));
     if (typeof task !== "function") return Promise.reject(new TypeError("Operation task must be a function."));
+    if (operationDepth > 0) return Promise.resolve().then(task);
     try {
       return navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, function () {
         if (!editor) throw new Error("Editor ownership was lost before the operation lock was acquired.");
-        return Promise.resolve().then(task);
+        operationDepth++;
+        return Promise.resolve().then(task).then(function (v) { operationDepth--; return v; },
+          function (e) { operationDepth--; throw e; });
       });
     } catch (error) {
       return Promise.reject(error);

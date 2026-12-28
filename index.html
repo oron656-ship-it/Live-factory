@@ -5693,7 +5693,7 @@ three/build/three.module.js:
 
 </script>
 <script src="./vendor/zip-native.min.js"></script>
-<script>try{if(!window.zip||typeof zip.configure!=="function")throw new Error("ZIP.js unavailable");zip.configure({useWebWorkers:false});window.zipjs=zip;}catch(e){window.__liveFactoryZipError=String(e&&e.message||e);}</script>
+<script>try{if(!window.zip||typeof zip.configure!=="function")throw new Error("ZIP.js unavailable");zip.configure({maxWorkers:1,chunkSize:262144,useCompressionStream:true,useWebWorkers:false,baseURI:new URL("./vendor/",document.baseURI).href});window.zipjs=zip;window.__liveFactoryZipConfigured=true;}catch(e){window.__liveFactoryZipError=String(e&&e.message||e);}</script>
 <script src="./js/backup-serializer.js"></script>
 <script src="./js/backup-archive.js"></script>
 <script src="./js/backup-integrity.js"></script>

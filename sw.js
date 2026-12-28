@@ -7,13 +7,14 @@ self.addEventListener('install',event=>{
   // A failed core asset must fail installation; the previous cache remains usable.
   event.waitUntil(
     caches.open(CACHE).then(cache=>{
-      return Promise.all(ASSETS.map(url=>{
+      // Fetch sequentially so a failed install cannot race with unfinished cache writes.
+      return ASSETS.reduce((chain,url)=>chain.then(()=>{
         const requestUrl=url+(url.indexOf('?')<0?'?v=116':'&v=116');
         return fetch(requestUrl,{cache:'no-store'}).then(response=>{
           if(!response.ok)throw new Error('Precache failed: '+url+' ('+response.status+')');
           return cache.put(url,response);
         });
-      })).catch(error=>{
+      }),Promise.resolve()).catch(error=>{
         return caches.delete(CACHE).then(()=>{throw error;});
       });
     })

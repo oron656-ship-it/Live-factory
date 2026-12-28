@@ -1,0 +1,138 @@
+(function (global) {
+  "use strict";
+
+  const DEFAULT_LIMITS = Object.freeze({
+    maxEntries: 100000,
+    maxEntryBytes: 256 * 1024 * 1024,
+    maxTotalBytes: 512 * 1024 * 1024,
+    maxCompressionRatio: 1000
+  });
+
+  function fail(message) {
+    throw new Error("Backup archive: " + message);
+  }
+
+  function validatePath(path) {
+    if (typeof path !== "string" || !path || path.length > 512 ||
+        path[0] === "/" || path.indexOf("\\") !== -1 ||
+        /[\u0000-\u001f\u007f]/.test(path)) {
+      fail("invalid archive entry path");
+    }
+    const parts = path.split("/");
+    if (parts.some(function (part) { return !part || part === "." || part === ".."; })) {
+      fail("unsafe archive entry path");
+    }
+    if (parts[0].indexOf(":") !== -1) fail("drive-like archive path rejected");
+    return path;
+  }
+
+  function resolveLimits(options) {
+    const limits = Object.assign({}, DEFAULT_LIMITS, options && options.limits || {});
+    Object.keys(DEFAULT_LIMITS).forEach(function (key) {
+      if (!Number.isSafeInteger(limits[key]) || limits[key] <= 0) {
+        fail("invalid limit: " + key);
+      }
+    });
+    return limits;
+  }
+
+  function requireZipApi(zip) {
+    ["ZipWriter", "ZipReader", "BlobWriter", "BlobReader"].forEach(function (key) {
+      if (!zip || typeof zip[key] !== "function") fail("ZIP library API is incomplete: " + key);
+    });
+  }
+
+  async function create(entries, zip, options) {
+    requireZipApi(zip);
+    const limits = resolveLimits(options);
+    if (!Array.isArray(entries) || !entries.length || entries.length > limits.maxEntries) {
+      fail("invalid archive entry count");
+    }
+
+    const names = new Set();
+    let totalBytes = 0;
+    const prepared = entries.map(function (entry) {
+      if (!entry || !(entry.blob instanceof Blob)) fail("entry must contain a Blob");
+      const name = validatePath(entry.path);
+      const folded = name.toLowerCase();
+      if (names.has(folded)) fail("duplicate archive entry: " + name);
+      names.add(folded);
+      if (entry.blob.size > limits.maxEntryBytes) fail("entry exceeds size limit: " + name);
+      totalBytes += entry.blob.size;
+      if (totalBytes > limits.maxTotalBytes) fail("archive exceeds total size limit");
+      const level = entry.compression === "store" || name.indexOf("blobs/") === 0 ? 0 : 6;
+      return { path: name, blob: entry.blob, level: level };
+    });
+
+    const writer = new zip.ZipWriter(new zip.BlobWriter("application/zip"));
+    try {
+      for (const entry of prepared) {
+        await writer.add(entry.path, new zip.BlobReader(entry.blob), { level: entry.level });
+      }
+      const result = await writer.close();
+      if (!(result instanceof Blob) || result.size === 0) fail("ZIP writer returned an empty archive");
+      return result;
+    } catch (error) {
+      try { await writer.close(); } catch (_) {}
+      throw error;
+    }
+  }
+
+  async function open(archiveBlob, zip, options) {
+    requireZipApi(zip);
+    const limits = resolveLimits(options);
+    if (!(archiveBlob instanceof Blob) || archiveBlob.size < 22 ||
+        archiveBlob.size > limits.maxTotalBytes + 64 * 1024 * 1024) {
+      fail("archive size is invalid or exceeds limit");
+    }
+
+    const reader = new zip.ZipReader(new zip.BlobReader(archiveBlob));
+    try {
+      const listed = await reader.getEntries();
+      if (!Array.isArray(listed) || !listed.length || listed.length > limits.maxEntries) {
+        fail("invalid archive entry count");
+      }
+
+      const names = new Set();
+      let totalBytes = 0;
+      const metadata = listed.map(function (entry) {
+        if (!entry || entry.directory) fail("directory entries are not permitted");
+        const name = validatePath(entry.filename);
+        const folded = name.toLowerCase();
+        if (names.has(folded)) fail("duplicate archive entry: " + name);
+        names.add(folded);
+
+        const compressed = Number(entry.compressedSize);
+        const uncompressed = Number(entry.uncompressedSize);
+        if (!Number.isSafeInteger(compressed) || !Number.isSafeInteger(uncompressed) ||
+            compressed < 0 || uncompressed < 0) fail("invalid ZIP size metadata");
+        if (uncompressed > limits.maxEntryBytes) fail("entry exceeds size limit: " + name);
+        totalBytes += uncompressed;
+        if (totalBytes > limits.maxTotalBytes) fail("archive exceeds total uncompressed size limit");
+        if (uncompressed > 0 && (compressed === 0 || uncompressed / compressed > limits.maxCompressionRatio)) {
+          fail("suspicious compression ratio: " + name);
+        }
+        return { entry: entry, path: name, size: uncompressed };
+      });
+
+      const extracted = [];
+      for (const item of metadata) {
+        const blob = await item.entry.getData(new zip.BlobWriter("application/octet-stream"));
+        if (!(blob instanceof Blob) || blob.size !== item.size) {
+          fail("extracted entry size mismatch: " + item.path);
+        }
+        extracted.push({ path: item.path, blob: blob, size: blob.size });
+      }
+      return extracted;
+    } finally {
+      await reader.close();
+    }
+  }
+
+  global.LiveFactoryBackupArchive = Object.freeze({
+    create: create,
+    open: open,
+    validatePath: validatePath,
+    defaultLimits: DEFAULT_LIMITS
+  });
+})(window);

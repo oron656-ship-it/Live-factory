@@ -51,10 +51,11 @@ self.addEventListener('fetch',event=>{
     if(request.mode==='navigate'){
       // An approved update requests the newest HTML from the network.
       if(url.searchParams.has('update')){
+        // Do not overwrite the active cache until the new worker has installed
+        // its complete precache and the user has approved activation.
         return fetch(request,{cache:'no-store'}).then(response=>{
           if(!response.ok)throw new Error('Update navigation failed: '+response.status);
-          const copy=response.clone();
-          return cache.put('./index.html',copy).then(()=>response);
+          return response;
         }).catch(()=>cache.match('./index.html'));
       }
       return cache.match('./index.html').then(hit=>{

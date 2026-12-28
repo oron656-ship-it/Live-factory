@@ -11,21 +11,28 @@
   button.addEventListener("click", async function () {
     button.disabled = true;
     try {
-      var snapshot = await window.LiveFactoryBackupSnapshot.capture();
+      var probeKey = "backup-test-unprefixed-" + Date.now().toString(36);
+      localStorage.setItem(probeKey, "raw-origin-value");
+      var snapshot;
+      try { snapshot = await window.LiveFactoryBackupSnapshot.capture(); }
+      finally { localStorage.removeItem(probeKey); }
       var required = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
       var validStores = required.every(function (name) {
         return snapshot.storeNames.indexOf(name) !== -1 && Array.isArray(snapshot.stores[name]);
       });
       var validLocalKeys = snapshot.localStorage.every(function (entry) {
         return Array.isArray(entry) && entry.length === 2 &&
-          (entry[0].indexOf("live-factory-") === 0 || entry[0].indexOf("lf-") === 0) &&
+          typeof entry[0] === "string" && typeof entry[1] === "string" &&
           entry[0] !== "live-factory:editor-lease:v1";
+      });
+      var includesUnprefixedKey = snapshot.localStorage.some(function (entry) {
+        return entry[0].indexOf("backup-test-unprefixed-") === 0 && entry[1] === "raw-origin-value";
       });
       var counted = required.reduce(function (sum, name) { return sum + snapshot.stores[name].length; }, 0);
       var lines = [
         "PASS capture completed without writing to active stores",
         (validStores ? "PASS" : "FAIL") + " all six equipment stores are present",
-        (validLocalKeys ? "PASS" : "FAIL") + " only Live Factory localStorage keys are included",
+        (validLocalKeys && includesUnprefixedKey ? "PASS" : "FAIL") + " all origin localStorage keys are included except the editor lease",
         (counted === snapshot.totalRecords ? "PASS" : "FAIL") + " record count matches cursor reads",
         "LocalStorage keys: " + snapshot.localStorageCount,
         "IndexedDB records: " + snapshot.totalRecords,
@@ -33,7 +40,7 @@
         "Captured at: " + snapshot.capturedAt
       ];
       output.textContent = lines.join("\n");
-      if (!validStores || !validLocalKeys || counted !== snapshot.totalRecords) {
+      if (!validStores || !validLocalKeys || !includesUnprefixedKey || counted !== snapshot.totalRecords) {
         throw new Error("Snapshot checks failed.");
       }
     } catch (error) {

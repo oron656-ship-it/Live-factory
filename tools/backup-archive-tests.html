@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>LIVE-FACTORY – Archive tests</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif}
+body{margin:0;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));background:#0b0f14;color:#e8edf2}
+main{max-width:760px;margin:auto}button{min-height:44px;padding:8px 16px;border:1px solid #526170;border-radius:10px;background:#18212b;color:inherit;font:inherit}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111923;border:1px solid #293746;border-radius:10px;padding:12px;direction:ltr;text-align:left}
+p{color:#b8c2cc;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>בדיקות אוטומטיות – ZIP Archive</h1>
+<p>בדיקות על נתוני דמה בלבד. ספריית ZIP נטענת בגרסה נעולה לצורך בדיקה. אין שינוי בנתוני המפעל.</p>
+<button id="run">הרץ בדיקות</button>
+<pre id="result">מוכן.</pre>
+</main>
+<script src="../vendor/zip.min.js"></script>
+<script>zip.configure({useWebWorkers:false});window.zipjs=zip;</script>
+<script src="../js/backup-archive.js"></script>
+<script src="./backup-archive-tests.js"></script>
+</body>
+</html>

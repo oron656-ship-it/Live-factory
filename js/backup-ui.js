@@ -1,0 +1,384 @@
+(function (global) {
+  "use strict";
+
+  var panel = null;
+  var message = null;
+  var list = null;
+  var selectedFile = null;
+  var selectedFileValidation = null;
+  var busy = false;
+
+  function el(tag, text, className) {
+    var node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(text, handler, className) {
+    var node = el("button", text, className || "lf-backup-action");
+    node.type = "button";
+    node.addEventListener("click", handler);
+    return node;
+  }
+
+  function setMessage(text, error) {
+    if (!message) return;
+    message.textContent = text || "";
+    message.style.color = error ? "#ffb4a8" : "#b8e6c5";
+  }
+
+  function setBusy(value, text) {
+    busy = value;
+    if (panel) panel.setAttribute("aria-busy", value ? "true" : "false");
+    if (text) setMessage(text, false);
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes)) return "גודל לא ידוע";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function modules() {
+    if (!global.LiveFactoryWriteCoordinator ||
+        !global.LiveFactoryWriteCoordinator.canBackupRestore() ||
+        !global.LiveFactoryBackupManager || !global.LiveFactoryBackupStore ||
+        !global.LiveFactoryBackupRestore) {
+      throw new Error("גיבוי ושחזור זמינים רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
+    }
+    return {
+      coordinator: global.LiveFactoryWriteCoordinator,
+      manager: global.LiveFactoryBackupManager,
+      store: global.LiveFactoryBackupStore,
+      restore: global.LiveFactoryBackupRestore,
+      snapshot: global.LiveFactoryBackupSnapshot,
+      serializer: global.LiveFactoryBackupSerializer,
+      archive: global.LiveFactoryBackupArchive,
+      integrity: global.LiveFactoryBackupIntegrity,
+      staging: global.LiveFactoryRestoreStaging
+    };
+  }
+
+  async function runDiagnostics() {
+    if (busy) return;
+    setBusy(true, "מריץ בדיקות רכיבים. נתוני המפעל הפעילים לא ישונו…");
+    var lines = [];
+    var backupId = "diagnostic-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    var restoreId = "diagnostic-restore-" + Date.now().toString(36);
+    var staged = false;
+    var stored = false;
+    async function check(name, task) {
+      try {
+        await task();
+        lines.push("PASS · " + name);
+      } catch (error) {
+        lines.push("FAIL · " + name + " — " + (error && error.message || error));
+      }
+      setMessage(lines.join("\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+    }
+    try {
+      var m = modules();
+      await check("צילום Snapshot לקריאה בלבד", async function () {
+        var snap = await m.snapshot.capture();
+        m.restore.validateSnapshot(snap);
+      });
+      await check("Serializer: מחזורים, Map ונתון בינארי", async function () {
+        var graph = { label: "diagnostic", blob: new Blob(["simlab-test"]), map: new Map([["k", 7]]) };
+        graph.self = graph;
+        var encoded = m.serializer.encode(graph);
+        var decoded = await m.serializer.decode(encoded.payload, encoded.binaries);
+        if (decoded.self !== decoded || decoded.map.get("k") !== 7 || decoded.blob.size !== 11) {
+          throw new Error("round-trip mismatch");
+        }
+      });
+      await check("SHA-256 ותקינות תוכן", async function () {
+        var blob = new Blob(["integrity-check"]);
+        var digest = await m.integrity.hashBlob(blob);
+        if (!(await m.integrity.verifyBlob(blob, digest))) throw new Error("valid data rejected");
+        digest.root = "tampered";
+        if (await m.integrity.verifyBlob(blob, digest)) throw new Error("tampered digest accepted");
+      });
+      var archiveBlob = null;
+      await check("ZIP: יצירה, CRC וחילוץ סדרתי", async function () {
+        var entries = [
+          { path: "manifest.json", blob: new Blob(['{"test":true}'], { type: "application/json" }) },
+          { path: "blobs/00000001.bin", blob: new Blob([new Uint8Array([0, 1, 2, 255])]) }
+        ];
+        archiveBlob = await m.archive.create(entries, global.zipjs || global.zip);
+        var seen = [];
+        var metadata = await m.archive.open(archiveBlob, global.zipjs || global.zip, {
+          onEntry: async function (entry) { seen.push({ path: entry.path, size: entry.blob.size }); }
+        });
+        if (metadata.length !== 2 || seen.length !== 2 || seen[1].size !== 4) {
+          throw new Error("archive round-trip mismatch");
+        }
+      });
+      await check("Backup DB: שמירה, קריאה ומחיקה של רשומת בדיקה", async function () {
+        if (!archiveBlob) throw new Error("ZIP test did not produce an archive");
+        var record = {
+          id: backupId, type: "regular", status: "building",
+          createdAt: new Date().toISOString(), appVersion: "diagnostic",
+          format: "LIVE-FACTORY-SIMLAB", formatVersion: 1,
+          size: archiveBlob.size, recordCounts: {}, integrity: { root: "diagnostic" },
+          archive: archiveBlob, source: "diagnostic"
+        };
+        await m.store.addBackup(record);
+        stored = true;
+        var readBack = await m.store.getBackup(backupId);
+        if (!readBack || readBack.archive.size !== archiveBlob.size) throw new Error("archive readback mismatch");
+        await m.store.markBackupValid(backupId, { root: "diagnostic-valid" });
+        await m.store.deleteBackup(backupId);
+        stored = false;
+      });
+      await check("Staging DB: כתיבה, קריאה וניקוי ללא שינוי המפעל", async function () {
+        var sample = {
+          localStorage: [["live-factory-diagnostic-test", "raw"]],
+          storeNames: ["equipment", "versions", "blobs", "sources", "licenses", "meta"],
+          stores: { equipment: [{ id: restoreId }], versions: [], blobs: [], sources: [], licenses: [], meta: [] }
+        };
+        await m.staging.begin(restoreId, { source: "diagnostic" });
+        staged = true;
+        await m.staging.writeSnapshot(restoreId, sample);
+        var readBack = await m.staging.readSnapshot(restoreId);
+        if (readBack.localStorage[0][1] !== "raw" || readBack.stores.equipment[0].id !== restoreId) {
+          throw new Error("staging readback mismatch");
+        }
+        await m.staging.setStatus(restoreId, "completed");
+        await m.staging.clear();
+        staged = false;
+      });
+      if (!lines.some(function (line) { return line.indexOf("FAIL") === 0; })) {
+        lines.push("הבדיקות הסתיימו. לא בוצע שחזור ולא שונו נתוני המפעל.");
+      } else {
+        lines.push("נמצאו כשלים. לא בוצע שחזור ולא שונו נתוני המפעל.");
+      }
+      setMessage(lines.join("\n"), lines.some(function (line) { return line.indexOf("FAIL") === 0; }));
+    } catch (error) {
+      lines.push("FAIL · בדיקת המערכת — " + (error && error.message || error));
+      setMessage(lines.join("\n"), true);
+    } finally {
+      if (stored) {
+        try { if (m) await m.store.deleteBackup(backupId, { allowBuilding: true }); } catch (_) {}
+      }
+      if (staged) {
+        try { if (m) await m.staging.setStatus(restoreId, "rolled_back"); } catch (_) {}
+        try { if (m) await m.staging.clear(); } catch (_) {}
+      }
+      setBusy(false);
+    }
+  }
+
+  function buildPanel() {
+    var style = el("style");
+    style.textContent =
+      "#lf-backup-panel{position:fixed;inset:calc(8px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));z-index:99999;display:none;overflow:auto;direction:rtl;background:#101c29;color:#f4f7fb;border:1px solid #54718b;border-radius:16px;padding:16px;font:14px/1.55 system-ui;box-shadow:0 12px 40px #0009}" +
+      "#lf-backup-panel.open{display:block}#lf-backup-panel h2{font-size:20px;margin:0 0 10px}" +
+      "#lf-backup-panel .lf-backup-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}" +
+      "#lf-backup-panel button{border:1px solid #6c8ba5;border-radius:10px;padding:10px 12px;background:#20384e;color:#fff;font-weight:700}" +
+      "#lf-backup-panel button:disabled{opacity:.45}#lf-backup-panel .lf-backup-close{background:#49313a}" +
+      "#lf-backup-panel .lf-backup-card{border:1px solid #40596f;border-radius:12px;padding:10px;margin:8px 0}" +
+      "#lf-backup-panel .lf-backup-meta{color:#b6c8d8;font-size:12px;white-space:pre-wrap}" +
+      "#lf-backup-panel .lf-backup-message{min-height:24px;margin:8px 0;font-weight:700}" +
+      "#lf-backup-panel input{max-width:100%;color:#fff}#lf-backup-panel .lf-warning{color:#ffd28a}";
+    document.head.appendChild(style);
+
+    var trigger = button("גיבוי ושחזור", openPanel, "lf-backup-trigger");
+    trigger.style.cssText = "position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:10px;z-index:80;padding:8px 11px;border:1px solid #54718b;border-radius:10px;background:#18344a;color:#fff;font:700 12px system-ui;box-shadow:0 3px 12px #0004";
+    document.body.appendChild(trigger);
+
+    panel = el("section");
+    panel.id = "lf-backup-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", "גיבוי ושחזור");
+    var header = el("div", undefined, "lf-backup-row");
+    header.style.justifyContent = "space-between";
+    header.appendChild(el("h2", "גיבוי ושחזור"));
+    header.appendChild(button("סגירה", closePanel, "lf-backup-close"));
+    panel.appendChild(header);
+    panel.appendChild(el("div", "שלושה גיבויים מלאים ועצמאיים נשמרים במכשיר. לפני שחזור נוצר גיבוי הגנה.", "lf-warning"));
+    var actions = el("div", undefined, "lf-backup-row");
+    actions.appendChild(button("צור גיבוי מלא", createBackup));
+    actions.appendChild(button("בדיקת מערכת", runDiagnostics));
+    actions.appendChild(button("רענן רשימה", refresh));
+    panel.appendChild(actions);
+
+    var fileRow = el("div", undefined, "lf-backup-row");
+    var fileLabel = el("label", "בחר קובץ ‎.simlab לשחזור");
+    var fileInput = el("input");
+    fileInput.type = "file";
+    fileInput.accept = ".simlab,application/octet-stream,application/zip";
+    fileInput.addEventListener("change", onFileSelected);
+    fileLabel.appendChild(fileInput);
+    fileRow.appendChild(fileLabel);
+    fileRow.appendChild(button("שחזר מהקובץ", restoreSelectedFile));
+    panel.appendChild(fileRow);
+
+    message = el("div", "", "lf-backup-message");
+    panel.appendChild(message);
+    panel.appendChild(el("h3", "גיבויים מקומיים"));
+    list = el("div");
+    panel.appendChild(list);
+    document.body.appendChild(panel);
+  }
+
+  function openPanel() {
+    if (!panel) buildPanel();
+    panel.classList.add("open");
+    refresh().catch(function (error) { setMessage(error.message || String(error), true); });
+  }
+
+  function closePanel() {
+    if (busy) return;
+    if (panel) panel.classList.remove("open");
+  }
+
+  async function refresh() {
+    var m = modules();
+    var records = await m.store.listBackups();
+    list.textContent = "";
+    if (!records.length) {
+      list.appendChild(el("div", "עדיין לא נוצרו גיבויים.", "lf-backup-meta"));
+      return;
+    }
+    records.forEach(function (record) {
+      var card = el("div", undefined, "lf-backup-card");
+      var type = record.type === "protection" ? "גיבוי הגנה" : "גיבוי מלא";
+      card.appendChild(el("b", type + " · " + (record.status === "valid" ? "תקין" : "לא מאומת")));
+      card.appendChild(el("div", new Date(record.createdAt).toLocaleString("he-IL") +
+        " · " + formatBytes(record.size) + " · " + record.appVersion, "lf-backup-meta"));
+      var counts = record.recordCounts || {};
+      card.appendChild(el("div", "רשומות: " + Object.keys(counts).map(function (key) {
+        return key + " " + counts[key];
+      }).join(" · "), "lf-backup-meta"));
+      var row = el("div", undefined, "lf-backup-row");
+      row.appendChild(button("ייצא ‎.simlab", function () { exportBackup(record.id); }));
+      if (record.status === "valid") {
+        row.appendChild(button("אמת ושחזר", function () { restoreLocal(record.id); }));
+      }
+      card.appendChild(row);
+      list.appendChild(card);
+    });
+  }
+
+  async function createBackup() {
+    if (busy) return;
+    setBusy(true, "יוצר ומאמת גיבוי מלא…");
+    try {
+      var m = modules();
+      var result = await m.manager.createBackup({ type: "regular" });
+      await refresh();
+      setMessage("הגיבוי נשמר ואומת בהצלחה." +
+        (result.warnings && result.warnings.length ? " " + result.warnings.join(" ") : ""), false);
+    } catch (error) {
+      setMessage("יצירת הגיבוי נכשלה: " + (error.message || error), true);
+    } finally { setBusy(false); }
+  }
+
+  async function exportBackup(id) {
+    if (busy) return;
+    setBusy(true, "מכין קובץ לייצוא…");
+    try {
+      var m = modules();
+      var exported = await m.manager.exportBackup(id);
+      if (!exported || !(exported.blob instanceof Blob) || !exported.filename) {
+        throw new Error("מנוע הייצוא לא החזיר קובץ גיבוי מאומת.");
+      }
+      var file = typeof File !== "undefined"
+        ? new File([exported.blob], exported.filename, { type: "application/zip" }) : null;
+      if (file && global.navigator.share && global.navigator.canShare &&
+          global.navigator.canShare({ files: [file] })) {
+        await global.navigator.share({ files: [file], title: "גיבוי LIVE-FACTORY" });
+      } else {
+        var url = URL.createObjectURL(exported.blob);
+        var a = el("a");
+        a.href = url;
+        a.download = exported.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        global.setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      }
+      setMessage("הקובץ הועבר לשיתוף או להורדה. בחר שמירה ב-Files או יעד חיצוני לבחירתך.", false);
+    } catch (error) {
+      if (error && error.name === "AbortError") setMessage("ייצוא הקובץ בוטל.", false);
+      else setMessage("ייצוא נכשל: " + (error.message || error), true);
+    }
+    finally { setBusy(false); }
+  }
+
+  async function onFileSelected(event) {
+    selectedFile = event.target.files && event.target.files[0] || null;
+    selectedFileValidation = null;
+    if (!selectedFile) return;
+    setBusy(true, "בודק את קובץ הגיבוי לפני שחזור…");
+    try {
+      var m = modules();
+      selectedFileValidation = await m.manager.validateArchive(selectedFile);
+      var v = selectedFileValidation;
+      var counts = m.restore.validateSnapshot(v.snapshot);
+      var countSummary = Object.keys(counts).map(function (key) {
+        return key + ": " + counts[key];
+      }).join(" · ");
+      setMessage("הקובץ תקין וקשרי הרשומות אומתו. גרסה " + v.manifest.appVersion +
+        ", נוצר " + new Date(v.manifest.createdAt).toLocaleString("he-IL") +
+        ", " + v.entryCount + " פריטים בארכיון. " + countSummary +
+        ". עדיין לא בוצע שחזור.", false);
+    } catch (error) {
+      setMessage("הקובץ נדחה: " + (error.message || error), true);
+    } finally { setBusy(false); }
+  }
+
+  async function restoreSelectedFile() {
+    if (busy || !selectedFile || !selectedFileValidation) {
+      setMessage("בחר תחילה קובץ SIMLAB שעבר אימות.", true);
+      return;
+    }
+    var summary = selectedFileValidation.manifest;
+    try { modules().restore.validateSnapshot(selectedFileValidation.snapshot); }
+    catch (error) { setMessage("הקובץ אינו מתאים לשחזור: " + (error.message || error), true); return; }
+    if (!global.confirm("הקובץ אומת. השחזור יחליף את נתוני המפעל והספרייה. לפני כן ייווצר גיבוי הגנה. להמשיך?")) return;
+    setBusy(true, "מכין גיבוי הגנה ומתחיל שחזור…");
+    try {
+      await modules().restore.restoreFromFile(selectedFile);
+      setMessage("השחזור הושלם ואומת. האפליקציה תיטען מחדש.", false);
+      global.location.reload();
+    } catch (error) {
+      setMessage("השחזור לא הושלם: " + (error.message || error), true);
+    } finally { setBusy(false); }
+  }
+
+  async function restoreLocal(id) {
+    if (busy) return;
+    setBusy(true, "מאמת את הגיבוי המקומי…");
+    try {
+      var m = modules();
+      var record = await m.store.getBackup(id);
+      if (!record || record.status !== "valid") throw new Error("הגיבוי המקומי אינו תקין.");
+      var exported = await m.manager.exportBackup(id);
+      var verified = await m.manager.validateStoredBackup(exported.blob);
+      var counts = m.restore.validateSnapshot(verified.snapshot);
+      var when = new Date(verified.manifest.createdAt).toLocaleString("he-IL");
+      if (!global.confirm("הגיבוי אומת ונוצר בתאריך " + when +
+          ". רשומות: " + Object.keys(counts).map(function (key) { return key + " " + counts[key]; }).join(" · ") +
+          ". השחזור יחליף את נתוני המפעל. לפני כן ייווצר גיבוי הגנה. להמשיך?")) return;
+      setMessage("מכין גיבוי הגנה ומתחיל שחזור…", false);
+      await m.restore.restoreFromBackup(id);
+      global.location.reload();
+    } catch (error) {
+      setMessage("השחזור לא הושלם: " + (error.message || error), true);
+    } finally { setBusy(false); }
+  }
+
+
+
+
+
+
+
+
+
+  buildPanel();
+})(window);

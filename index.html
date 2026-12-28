@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="preload" href="./vendor/core/web-worker-native.js" as="script">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b6fc4">
@@ -706,7 +707,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-115">
+<meta name="live-factory-version" content="2026-12-28-pwa-116">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -761,13 +762,16 @@
     });
   }
   function hardReload(){
-    // Last resort only, after his tap: drop the service worker and its
-    // caches (layout/saves live in localStorage and are untouched),
-    // then load the newest version straight from the network.
+    // Last resort after explicit user approval: remove only Live Factory
+    // caches, never caches belonging to another application on this origin.
     var done=function(){window.location.replace(window.location.pathname+'?update='+Date.now());};
+    var ownCache=function(name){
+      return name.indexOf('live-factory-pwa-')===0 ||
+        name==='live-factory-2026-12-28-pwa-115';
+    };
     var jobs=[];
     if('caches' in window)jobs.push(caches.keys().then(function(ks){
-      return Promise.all(ks.map(function(k){return caches.delete(k);}));
+      return Promise.all(ks.filter(ownCache).map(function(k){return caches.delete(k);}));
     }).catch(function(){}));
     if(registration)jobs.push(registration.unregister().catch(function(){}));
     var fired=false,once=function(){if(!fired){fired=true;done();}};
@@ -778,14 +782,13 @@
     if(applying)return;applying=true;
     var b=document.getElementById('updateBtn');
     if(b){b.disabled=true;b.textContent='מעדכן…';}
-    try{if(window.saveUiState)window.saveUiState();}catch(e){}
-    // If controllerchange never arrives (known iOS Safari quirk, or the
-    // waiting worker went redundant after a newer update), force it.
-    setTimeout(hardReload,2500);
+    Promise.resolve().then(function(){return window.saveUiState&&window.saveUiState();}).catch(function(){}).then(applyUpdateAfterSave);
+  }
+  function applyUpdateAfterSave(){
     if(remoteNewer&&!(registration&&registration.waiting)&&!waitingWorker){hardReload();return;}
     var go=function(reg){
       var w=(reg&&reg.waiting)||waitingWorker;
-      if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});return;}
+      if(w&&w.state!=='redundant'){w.postMessage({type:'SKIP_WAITING'});setTimeout(function(){window.location.reload();},10000);return;}
       if(reg&&reg.installing){
         var nw=reg.installing;
         nw.addEventListener('statechange',function(){
@@ -844,7 +847,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 115</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 116</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -5688,10 +5691,616 @@ three/build/three.module.js:
 */
 
 </script>
+<script src="./vendor/zip-native.min.js"></script>
+<script>try{if(!window.zip||typeof zip.configure!=="function")throw new Error("ZIP.js unavailable");zip.configure({maxWorkers:1,chunkSize:262144,useCompressionStream:true,useWebWorkers:false,baseURI:new URL("./vendor/",document.baseURI).href});window.zipjs=zip;window.__liveFactoryZipConfigured=true;}catch(e){window.__liveFactoryZipError=String(e&&e.message||e);}</script>
+<script src="./js/backup-serializer.js"></script>
+<script src="./js/backup-archive.js"></script>
+<script src="./js/backup-integrity.js"></script>
+<script src="./js/backup-snapshot.js"></script>
+<script src="./js/backup-store.js"></script>
+<script src="./js/backup-manager.js"></script>
+<script src="./js/restore-staging.js"></script>
+<script src="./js/backup-restore.js"></script>
+<script src="./js/backup-ui.js"></script>
 <script>
+/* Cross-tab write coordination for the factory.
+   Web Locks is preferred. A localStorage lease + BroadcastChannel is the
+   best-effort fallback when Web Locks is unavailable. */
+(function (global) {
+  "use strict";
+  var OWNER_LOCK = "live-factory:editor-owner:v1";
+  var WRITE_LOCK = "live-factory:data-mutation:v1";
+  var FALLBACK_KEY = "live-factory:editor-lease:v1";
+  var MAINTENANCE_KEY = "live-factory:maintenance:v1";
+  var LEASE_TTL = 8000;
+  var HEARTBEAT_MS = 2500;
+  var CLAIM_SETTLE_MS = 350;
+  var supported = !!(navigator.locks && typeof navigator.locks.request === "function");
+  var editor = false;
+  var releaseOwner = null;
+  var pending = new Set();
+  var errors = new Map();
+  var overlay = null;
+  var fallbackTimer = null;
+  var fallbackWatchTimer = null;
+  var fallbackClaimPending = false;
+  var channel = null;
+  var tabId = makeTabId();
+  var claimStartedAt = 0;
+  var disposed = false;
+  var recoveryLocked = false;
+  var maintenance = false;
+  var maintenanceRelease = null;
+  var maintenanceOverlay = null;
+  var maintenanceApp = null;
+  var maintenancePreviousPointerEvents = "";
+  var maintenanceHeartbeatTimer = null;
+  var operationDepth = 0;
+  var remoteMaintenanceTimer = null;
+  var remoteMaintenance = false;
+
+  function beginMaintenance() {
+    if (maintenance) return Promise.resolve(maintenanceRelease);
+    if (!canBackupRestore()) return Promise.reject(new Error("פעולת שחזור דורשת לשונית עריכה פעילה ו-Web Locks."));
+    maintenance = true;
+    announceMaintenance(true);
+    startMaintenanceHeartbeat();
+    maintenanceApp = document.getElementById("app");
+    maintenancePreviousPointerEvents = maintenanceApp ? maintenanceApp.style.pointerEvents : "";
+    if (maintenanceApp) maintenanceApp.style.pointerEvents = "none";
+    maintenanceOverlay = document.createElement("div");
+    maintenanceOverlay.id = "lf-maintenance-overlay";
+    maintenanceOverlay.dir = "rtl";
+    maintenanceOverlay.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.92);color:#fff;text-align:center;font:700 17px/1.7 system-ui;pointer-events:auto";
+    maintenanceOverlay.textContent = "השחזור מתבצע. אין לסגור את האפליקציה או לעבור ללשונית אחרת.";
+    document.body.appendChild(maintenanceOverlay);
+    var released = false;
+    maintenanceRelease = function () {
+      if (released) return;
+      released = true;
+      maintenance = false;
+      stopMaintenanceHeartbeat();
+      announceMaintenance(false);
+      if (maintenanceApp) maintenanceApp.style.pointerEvents = maintenancePreviousPointerEvents;
+      if (maintenanceOverlay && maintenanceOverlay.parentNode) maintenanceOverlay.parentNode.removeChild(maintenanceOverlay);
+      maintenanceOverlay = null;
+      maintenanceApp = null;
+      maintenanceRelease = null;
+    };
+    return flushWrites().then(function () {
+      assertNoWriteErrors();
+      return maintenanceRelease;
+    }).catch(function (error) {
+      var release = maintenanceRelease;
+      if (release) release();
+      throw error;
+    });
+  }
+
+  function makeTabId() {
+    try {
+      if (global.crypto && typeof global.crypto.randomUUID === "function") return global.crypto.randomUUID();
+    } catch (_) {}
+    return "tab-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  }
+
+  function readLease() {
+    try {
+      var raw = localStorage.getItem(FALLBACK_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      if (!value || typeof value.owner !== "string" || !isFinite(value.expiresAt)) return null;
+      return value;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLease(expiresAt) {
+    var lease = { owner: tabId, startedAt: claimStartedAt, heartbeatAt: Date.now(), expiresAt: expiresAt };
+    localStorage.setItem(FALLBACK_KEY, JSON.stringify(lease));
+    return lease;
+  }
+
+  function leaseIsLive(lease) {
+    return !!(lease && lease.expiresAt > Date.now());
+  }
+
+  function showReadOnly(reason) {
+    editor = false;
+    if (!recoveryLocked) stopFallbackHeartbeat();
+    var app = document.getElementById("app");
+    if (app) app.style.pointerEvents = "none";
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "lf-readonly-overlay";
+      overlay.dir = "rtl";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.88);color:#fff;text-align:center;font:700 17px/1.6 system-ui;pointer-events:auto";
+      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לקריאה בלבד</div><div id="lf-readonly-reason">לשונית אחרת מחזיקה בהרשאת העריכה.</div><button id="lf-readonly-reload" type="button" style="margin-top:18px;min-height:42px;padding:8px 16px;border:1px solid #8aa2b8;border-radius:9px;background:#29445c;color:#fff;font:700 15px system-ui">רענן את הלשונית</button></div>';
+      document.body.appendChild(overlay);
+      var reloadButton = document.getElementById("lf-readonly-reload");
+      if (reloadButton) reloadButton.addEventListener("click", function () { global.location.reload(); });
+    }
+    var reasonEl = document.getElementById("lf-readonly-reason");
+    if (reasonEl && reason) reasonEl.textContent = reason;
+  }
+
+  function showEditor() {
+    var app = document.getElementById("app");
+    if (app) app.style.pointerEvents = "";
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    overlay = null;
+  }
+
+  function showNoLocksWarning() {
+    var status = document.getElementById("saveState");
+    if (status) {
+      status.textContent = "⚠ מצב תאימות: נעילה חלופית בין לשוניות — גיבוי ושחזור מושבתים";
+      status.classList.add("dirty");
+      status.title = "Web Locks אינו נתמך. נעשה שימוש בזיהוי בעלות חלופי שאינו אטומי; שמירה רגילה ממשיכה, אך גיבוי ושחזור חסומים.";
+    }
+  }
+
+  function stopFallbackHeartbeat() {
+    if (fallbackTimer !== null) {
+      global.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  }
+
+  function announce(message) {
+    if (channel) {
+      try { channel.postMessage(message); } catch (_) {}
+    }
+  }
+
+  function readMaintenanceState() {
+    try {
+      var raw = localStorage.getItem(MAINTENANCE_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      if (!value || typeof value.owner !== "string" || !isFinite(value.expiresAt)) return null;
+      return value;
+    } catch (_) { return null; }
+  }
+
+  function announceMaintenance(active) {
+    var message = {
+      type: active ? "maintenance-start" : "maintenance-end",
+      owner: tabId,
+      active: !!active,
+      at: Date.now(),
+      expiresAt: active ? Date.now() + LEASE_TTL : 0
+    };
+    try { localStorage.setItem(MAINTENANCE_KEY, JSON.stringify(message)); } catch (_) {}
+    announce(message);
+  }
+
+  function stopMaintenanceHeartbeat() {
+    if (maintenanceHeartbeatTimer !== null) {
+      global.clearInterval(maintenanceHeartbeatTimer);
+      maintenanceHeartbeatTimer = null;
+    }
+  }
+
+  function startMaintenanceHeartbeat() {
+    stopMaintenanceHeartbeat();
+    maintenanceHeartbeatTimer = global.setInterval(function () {
+      if (maintenance) announceMaintenance(true);
+      else stopMaintenanceHeartbeat();
+    }, HEARTBEAT_MS);
+  }
+
+  function enterRemoteMaintenance(message) {
+    remoteMaintenance = true;
+    showReadOnly(message || "המפעל נמצא בפעולת שחזור בלשונית אחרת. ההצגה נעצרה כדי למנוע קריאה של נתונים באמצע שינוי.");
+    if (remoteMaintenanceTimer === null) {
+      remoteMaintenanceTimer = global.setInterval(function () {
+        if (!remoteMaintenance) return;
+        var state = readMaintenanceState();
+        if (!state || !state.active || !leaseIsLive(state)) {
+          remoteMaintenance = false;
+          showReadOnly("פעולת התחזוקה הסתיימה או הופסקה. רענן את הלשונית כדי לבדוק התאוששות ולטעון נתונים עקביים.");
+        }
+      }, HEARTBEAT_MS);
+    }
+  }
+
+  function finishRemoteMaintenance() {
+    if (!remoteMaintenance) return;
+    remoteMaintenance = false;
+    if (remoteMaintenanceTimer !== null) {
+      global.clearInterval(remoteMaintenanceTimer);
+      remoteMaintenanceTimer = null;
+    }
+    showReadOnly("פעולת התחזוקה הסתיימה. רענן את הלשונית כדי לטעון את הנתונים המעודכנים.");
+  }
+
+  function becomeFallbackReadOnly(message) {
+    announce({ type: "owner-lost", owner: tabId, at: Date.now() });
+    showReadOnly(message || "לשונית אחרת מחזיקה בהרשאת העריכה. לשונית זו אינה יכולה לשמור.");
+  }
+
+  function verifyFallbackOwnership() {
+    if (!editor) return false;
+    var lease = readLease();
+    if (!lease || lease.owner !== tabId || !leaseIsLive(lease)) {
+      becomeFallbackReadOnly("אבד הקשר עם הרשאת העריכה. כדי למנוע דריסת נתונים, הלשונית עברה לקריאה בלבד.");
+      return false;
+    }
+    return true;
+  }
+
+  function heartbeatFallback() {
+    if (recoveryLocked) {
+      try {
+        var recoveryLease = readLease();
+        if (recoveryLease && recoveryLease.owner === tabId && leaseIsLive(recoveryLease)) {
+          writeLease(Date.now() + LEASE_TTL);
+          announce({ type: "heartbeat", owner: tabId, expiresAt: Date.now() + LEASE_TTL });
+        } else {
+          stopFallbackHeartbeat();
+        }
+      } catch (_) {
+        stopFallbackHeartbeat();
+      }
+      return;
+    }
+    if (!verifyFallbackOwnership()) return;
+    try {
+      writeLease(Date.now() + LEASE_TTL);
+      announce({ type: "heartbeat", owner: tabId, expiresAt: Date.now() + LEASE_TTL });
+    } catch (_) {
+      becomeFallbackReadOnly("לא ניתן לחדש את נעילת העריכה המקומית. הלשונית עברה לקריאה בלבד.");
+    }
+  }
+
+  function startFallbackHeartbeat() {
+    stopFallbackHeartbeat();
+    fallbackTimer = global.setInterval(heartbeatFallback, HEARTBEAT_MS);
+  }
+
+  function acquireFallbackEditor() {
+    if (recoveryLocked) {
+      showReadOnly("קיימת פעולת התאוששות שלא הושלמה. העריכה חסומה עד לסיום בדיקת השחזור.");
+      return Promise.resolve({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true, recoveryRequired: true });
+    }
+    if (fallbackClaimPending) {
+      return Promise.resolve({ supported: false, editor: editor, backupRestoreAllowed: false, fallback: true, pending: true });
+    }
+    fallbackClaimPending = true;
+    return new Promise(function (resolve) {
+      function finish(value) {
+        fallbackClaimPending = false;
+        resolve(value);
+      }
+      var existing;
+      try {
+        existing = readLease();
+        if (leaseIsLive(existing) && existing.owner !== tabId) {
+          showReadOnly("לשונית אחרת מחזיקה בהרשאת העריכה. סגור אותה כדי לערוך כאן.");
+          finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          return;
+        }
+        claimStartedAt = Date.now();
+        writeLease(Date.now() + LEASE_TTL);
+        announce({ type: "claim", owner: tabId, startedAt: claimStartedAt });
+      } catch (_) {
+        showReadOnly("לא ניתן להפעיל מנגנון נעילה חלופי (אחסון מקומי חסום). לא ניתן לערוך בבטחה בלשונית זו.");
+        finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true, error: true });
+        return;
+      }
+
+      global.setTimeout(function () {
+        var current = readLease();
+        if (!current || current.owner !== tabId || !leaseIsLive(current)) {
+          showReadOnly("לשונית אחרת קיבלה את הרשאת העריכה. לשונית זו במצב קריאה בלבד.");
+          finish({ supported: false, editor: false, backupRestoreAllowed: false, fallback: true });
+          return;
+        }
+        editor = true;
+        showEditor();
+        showNoLocksWarning();
+        startFallbackHeartbeat();
+        finish({ supported: false, editor: true, backupRestoreAllowed: false, fallback: true });
+      }, CLAIM_SETTLE_MS);
+    });
+  }
+
+  function startFallbackWatcher() {
+    if (supported || fallbackWatchTimer !== null) return;
+    fallbackWatchTimer = global.setInterval(function () {
+      if (recoveryLocked || editor || fallbackClaimPending || document.visibilityState === "hidden") return;
+      if (!leaseIsLive(readLease())) {
+        acquireFallbackEditor().catch(function () {});
+      }
+    }, 3000);
+  }
+
+  function onStorage(event) {
+    if (event.key === MAINTENANCE_KEY) {
+      var state = readMaintenanceState();
+      if (state && state.active && state.owner !== tabId && leaseIsLive(state)) {
+        enterRemoteMaintenance("המפעל נמצא בפעולת שחזור בלשונית אחרת. אין להשתמש בנתונים עד לסיום הפעולה.");
+      } else if (remoteMaintenance) {
+        finishRemoteMaintenance();
+      }
+      return;
+    }
+    if (supported || event.key !== FALLBACK_KEY || !editor) return;
+    var lease = readLease();
+    if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
+      becomeFallbackReadOnly("זוהתה לשונית אחרת עם הרשאת עריכה. כדי למנוע דריסת נתונים, העריכה בלשונית זו נעצרה.");
+    }
+  }
+
+  function onBroadcast(event) {
+    if (!event || !event.data) return;
+    var data = event.data;
+    if (data.type === "maintenance-start" && data.owner !== tabId) {
+      enterRemoteMaintenance("המפעל נמצא בפעולת שחזור בלשונית אחרת. אין להשתמש בנתונים עד לסיום הפעולה.");
+      return;
+    }
+    if (data.type === "maintenance-end" && data.owner !== tabId) {
+      finishRemoteMaintenance();
+      return;
+    }
+    if (supported || !editor) return;
+    if ((data.type === "claim" || data.type === "heartbeat") && data.owner !== tabId) {
+      var lease = readLease();
+      if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
+        becomeFallbackReadOnly("זוהתה לשונית אחרת עם הרשאת עריכה. העריכה בלשונית זו נעצרה.");
+      }
+    }
+  }
+
+  function releaseFallbackEditor() {
+    stopFallbackHeartbeat();
+    if (supported) return;
+    try {
+      var lease = readLease();
+      if (lease && lease.owner === tabId) localStorage.removeItem(FALLBACK_KEY);
+    } catch (_) {}
+    announce({ type: "release", owner: tabId, at: Date.now() });
+    editor = false;
+  }
+
+  function acquireEditor() {
+    if (recoveryLocked) {
+      showReadOnly("קיימת פעולת התאוששות שלא הושלמה. העריכה חסומה עד לסיום בדיקת השחזור.");
+      return Promise.resolve({ supported: supported, editor: false, backupRestoreAllowed: false, recoveryRequired: true });
+    }
+    if (!supported) return acquireFallbackEditor();
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish(value) {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      }
+      try {
+        navigator.locks.request(OWNER_LOCK, { mode: "exclusive", ifAvailable: true }, function (lock) {
+          if (!lock) {
+            editor = false;
+            showReadOnly("לשונית אחרת מחזיקה בהרשאת העריכה. סגור אותה או חזור ללשונית העריכה.");
+            finish({ supported: true, editor: false, backupRestoreAllowed: false });
+            return;
+          }
+          editor = true;
+          showEditor();
+          finish({ supported: true, editor: true, backupRestoreAllowed: true });
+          return new Promise(function (release) { releaseOwner = release; });
+        }).catch(function () {
+          editor = false;
+          showReadOnly("לא ניתן לאמת בעלות על העריכה. הלשונית עברה לקריאה בלבד.");
+          finish({ supported: true, editor: false, backupRestoreAllowed: false });
+        });
+      } catch (_) {
+        editor = false;
+        showReadOnly("שירות הנעילה נכשל. הלשונית עברה לקריאה בלבד.");
+        finish({ supported: true, editor: false, backupRestoreAllowed: false });
+      }
+    });
+  }
+
+  function withWriteLock(key, task) {
+    if (recoveryLocked) return Promise.reject(new Error("שמירות חסומות עד להשלמת התאוששות."));
+    if (maintenance) return Promise.reject(new Error("שמירות חדשות חסומות בזמן שחזור נתונים."));
+    if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
+    if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
+    var run = function () {
+      if (recoveryLocked) throw new Error("שמירות חסומות עד להשלמת התאוששות.");
+      if (maintenance && operationDepth === 0) throw new Error("שמירות חדשות חסומות בזמן שחזור נתונים.");
+      if (!editor) throw new Error("Editor ownership was lost before the write lock was acquired.");
+      if (!supported && !verifyFallbackOwnership()) throw new Error("Fallback editor lease was lost; write blocked.");
+      return Promise.resolve().then(task).then(function (value) {
+        errors.delete(String(key));
+        return value;
+      }, function (error) {
+        errors.set(String(key), error || new Error("Unknown storage error"));
+        throw error;
+      });
+    };
+    var promise;
+    try {
+      if (operationDepth > 0) promise = run();
+      else if (supported && typeof AbortController === "function") {
+        var controller = new AbortController();
+        var timer = global.setTimeout(function () { controller.abort(); }, 30000);
+        promise = navigator.locks.request(WRITE_LOCK, { mode: "exclusive", signal: controller.signal }, run)
+          .then(function (v) { global.clearTimeout(timer); return v; },
+                function (e) { global.clearTimeout(timer); throw e; });
+      } else promise = supported ? navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, run) : run();
+    } catch (error) {
+      promise = Promise.reject(error);
+      errors.set(String(key), error);
+    }
+    pending.add(promise);
+    promise.then(function () { pending.delete(promise); }, function () { pending.delete(promise); });
+    return promise;
+  }
+
+  function withOperationLock(key, task) {
+    if (!canBackupRestore()) return Promise.reject(new Error("Backup and restore require Web Locks and the active editor tab."));
+    if (typeof task !== "function") return Promise.reject(new TypeError("Operation task must be a function."));
+    if (operationDepth > 0) return Promise.resolve().then(task);
+    try {
+      return navigator.locks.request(WRITE_LOCK, { mode: "exclusive" }, function () {
+        if (!editor) throw new Error("Editor ownership was lost before the operation lock was acquired.");
+        operationDepth++;
+        return Promise.resolve().then(task).then(function (v) { operationDepth--; return v; },
+          function (e) { operationDepth--; throw e; });
+      });
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  function writeLocalStorage(key, value) {
+    return withWriteLock("localStorage:" + key, function () {
+      localStorage.setItem(key, value);
+    });
+  }
+
+  async function flushWrites() {
+    while (pending.size) await Promise.allSettled(Array.from(pending));
+    if (errors.size) {
+      var first = errors.entries().next().value;
+      throw new Error("שמירה קודמת נכשלה (" + first[0] + "): " +
+        (first[1] && first[1].message || "שגיאה לא ידועה"));
+    }
+    return true;
+  }
+
+  function canBackupRestore() {
+    return supported && editor && !recoveryLocked;
+  }
+
+  function assertNoWriteErrors() {
+    if (errors.size) {
+      var first = errors.entries().next().value;
+      throw new Error("שמירה קודמת נכשלה (" + first[0] + "): " +
+        (first[1] && first[1].message || "שגיאה לא ידועה"));
+    }
+    return true;
+  }
+
+  function enterRecoveryMode(reason) {
+    var wasEditor = editor;
+    recoveryLocked = true;
+    if (wasEditor) {
+      maintenance = true;
+      announceMaintenance(true);
+      startMaintenanceHeartbeat();
+    }
+    editor = false;
+    if (supported) stopFallbackHeartbeat();
+    else if (fallbackTimer === null) startFallbackHeartbeat();
+    var message = reason || "נדרש שחזור נתונים. העבודה נחסמה כדי למנוע דריסת מידע.";
+    var maintenanceOverlay = document.getElementById("lf-maintenance-overlay");
+    if (maintenanceOverlay) maintenanceOverlay.textContent = message;
+    showReadOnly(message);
+  }
+
+  global.LiveFactoryWriteCoordinator = Object.freeze({
+    acquireEditor: acquireEditor,
+    withWriteLock: withWriteLock,
+    withOperationLock: withOperationLock,
+    writeLocalStorage: writeLocalStorage,
+    flushWrites: flushWrites,
+    assertNoWriteErrors: assertNoWriteErrors,
+    enterRecoveryMode: enterRecoveryMode,
+    reportWriteFailure: function (key, error) {
+      errors.set(String(key), error || new Error("Unknown storage error"));
+    },
+    canBackupRestore: canBackupRestore,
+    beginMaintenance: beginMaintenance,
+    isEditor: function () { return editor; },
+    supportsWebLocks: function () { return supported; },
+    releaseEditor: function () {
+      editor = false;
+      if (releaseOwner) {
+        var release = releaseOwner;
+        releaseOwner = null;
+        release();
+      }
+      releaseFallbackEditor();
+    }
+  });
+
+  global.addEventListener("storage", onStorage);
+  if (typeof global.BroadcastChannel === "function") {
+    try {
+      channel = new BroadcastChannel("live-factory-editor-coordination-v1");
+      channel.addEventListener("message", onBroadcast);
+    } catch (_) { channel = null; }
+  }
+  startFallbackWatcher();
+  global.addEventListener("pagehide", function () {
+    disposed = true;
+    stopMaintenanceHeartbeat();
+    if (remoteMaintenanceTimer !== null) {
+      global.clearInterval(remoteMaintenanceTimer);
+      remoteMaintenanceTimer = null;
+    }
+    editor = false;
+    if (releaseOwner) {
+      var release = releaseOwner;
+      releaseOwner = null;
+      release();
+    }
+    releaseFallbackEditor();
+  });
+  global.addEventListener("pageshow", function (event) {
+    if (event.persisted) {
+      disposed = false;
+      acquireEditor().catch(function () {
+        editor = false;
+        showReadOnly("לא ניתן לחדש את הרשאת העריכה לאחר חזרה לדף.");
+      });
+    }
+  });
+})(window);
+
 function startFactory(){
 "use strict";
 if(window.__liveFactoryStarted)return;   /* never register listeners twice */
+if(!window.__liveFactoryAccessReady){
+  window.__liveFactoryAccessReady=true;
+  window.LiveFactoryWriteCoordinator.acquireEditor().then(function(){
+    startFactory();
+  }).catch(function(error){
+    var box=document.getElementById('errBox');
+    if(box){box.textContent='לא ניתן לאבטח את מצב העריכה: '+(error&&error.message||error);box.style.display='block';}
+  });
+  return;
+}
+if(!window.__liveFactoryRecoveryReady){
+  if(window.__liveFactoryRecoveryStarted)return;
+  window.__liveFactoryRecoveryStarted=true;
+  Promise.resolve().then(function(){
+    if(!window.LiveFactoryBackupRestore||typeof window.LiveFactoryBackupRestore.checkStartupRecovery!=='function'){
+      throw new Error('מנגנון התאוששות הגיבוי לא נטען.');
+    }
+    return window.LiveFactoryBackupRestore.checkStartupRecovery();
+  }).then(function(result){
+    if(result&&result.recovered){
+      alert('התאוששות אוטומטית הושלמה. המפעל הוחזר לגיבוי ההגנה.');
+      window.location.reload();
+      return;
+    }
+    window.__liveFactoryRecoveryReady=true;
+    startFactory();
+  }).catch(function(error){
+    var box=document.getElementById('errBox');
+    var message='הפעלת המפעל נעצרה כדי להגן על הנתונים: '+(error&&error.message||error);
+    if(box){box.textContent=message;box.style.display='block';}
+    if(window.LiveFactoryWriteCoordinator&&window.LiveFactoryWriteCoordinator.enterRecoveryMode){
+      window.LiveFactoryWriteCoordinator.enterRecoveryMode(message);
+    }
+  });
+  return;
+}
 window.__liveFactoryStarted=true;
 var errBox=document.getElementById('errBox');
 var lastErrMsg='';
@@ -5819,7 +6428,7 @@ function syncRotate(){
   appEl.style.setProperty('--rot-center-y',cy+'px');
   window.__rotCX=cx;window.__rotCY=cy;
   var on=isRotated();
-  try{localStorage.setItem('live-factory-rotated',manualRotate?'1':'0');}catch(e){}
+  window.LiveFactoryWriteCoordinator.writeLocalStorage('live-factory-rotated',manualRotate?'1':'0').catch(function(){});
   appEl.classList.toggle('rotated',on);
   if(rotateBtn){
     rotateBtn.textContent=on?'⟲ לאורך':'⟳ סיבוב';
@@ -6774,7 +7383,7 @@ function channelGroup(start){
   return group;
 }
 var connectFrom=null;
-var unlockOnceV79=false;try{unlockOnceV79=!localStorage.getItem('lf-unlock-v79');if(unlockOnceV79)localStorage.setItem('lf-unlock-v79','1');}catch(e){}
+var unlockOnceV79=false;try{unlockOnceV79=!localStorage.getItem('lf-unlock-v79');if(unlockOnceV79)window.LiveFactoryWriteCoordinator.writeLocalStorage('lf-unlock-v79','1').catch(function(){});}catch(e){}
 function itemGroup(item){if(!item||!item.groupId)return[item];var g=items.filter(function(o){return o.groupId===item.groupId;});return g.length>1?g:[item];}
 function rebuildChannel(item){
   var old=item.obj;itemsGroup.remove(old);disposeObject(old);
@@ -6973,17 +7582,26 @@ function updateSelPos(){
 
 /* ---------- MODULE 5: STORAGE (local, on this device) ---------- */
 function saveLayout(){
+  var serialized;
   try{
     var data={v:4,items:items.map(function(i){return{type:i.type,uid:i.uid,
       version:i.version,ports:i.ports,locked:i.locked?1:0,len:i.len,groupId:i.groupId||null,
       x:+i.obj.position.x.toFixed(2),z:+i.obj.position.z.toFixed(2),
       rot:+i.obj.rotation.y.toFixed(3)};})};
-    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+    serialized=JSON.stringify(data);
+  }catch(e){
+    window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+SAVE_KEY,e);
+    saveEl.textContent='⚠ לא נשמר';saveEl.classList.add('dirty');
+    return Promise.reject(e);
+  }
+  return window.LiveFactoryWriteCoordinator.writeLocalStorage(SAVE_KEY,serialized).then(function(){
     var d=new Date(),hh=('0'+d.getHours()).slice(-2),mm=('0'+d.getMinutes()).slice(-2);
     saveEl.textContent='✓ נשמר '+hh+':'+mm;saveEl.classList.remove('dirty');
-  }catch(e){
+    return true;
+  }).catch(function(){
     saveEl.textContent='⚠ לא נשמר';saveEl.classList.add('dirty');
-  }
+    return false;
+  });
 }
 function loadLayout(){
   try{
@@ -8243,11 +8861,28 @@ function saveUiState(){
       worldOpen:$('worldPanel').classList.contains('open'),
       freeOrbit:{az:freeOrbit.az,pol:freeOrbit.pol,dist:freeOrbit.dist},
       history:hist,hIndex:hIndex-start};
-    try{localStorage.setItem(STATE_KEY,JSON.stringify(data));}
-    catch(e){data.history=[];data.hIndex=-1;
-      localStorage.setItem(STATE_KEY,JSON.stringify(data));}
-  }catch(e){/* layout key still holds the arrangement itself */}
+    var serialized=JSON.stringify(data);
+    return window.LiveFactoryWriteCoordinator.withWriteLock('localStorage:'+STATE_KEY,function(){
+      try{localStorage.setItem(STATE_KEY,serialized);}
+      catch(e){
+        data.history=[];data.hIndex=-1;
+        try{localStorage.setItem(STATE_KEY,JSON.stringify(data));}
+        catch(retryError){throw retryError;}
+        throw new Error('מצב הממשק נשמר ללא היסטוריה עקב מגבלת אחסון; הגיבוי חסום עד לשמירה מלאה.');
+      }
+    }).then(function(){return true;}).catch(function(){
+      var save=document.getElementById('saveState');
+      if(save){save.textContent='⚠ מצב הממשק לא נשמר';save.classList.add('dirty');}
+      return false;
+    });
+  }catch(e){
+    window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+STATE_KEY,e);
+    var save=document.getElementById('saveState');
+    if(save){save.textContent='⚠ מצב הממשק לא נשמר';save.classList.add('dirty');}
+    return Promise.resolve(false);
+  }
 }
+window.saveUiState=saveUiState;
 function restoreUiState(){
   var data=null;
   try{data=JSON.parse(localStorage.getItem(STATE_KEY)||'null');}catch(e){}
@@ -8551,14 +9186,23 @@ var api={
     return tx(db,'equipment','readonly',function(st){return st.getAll();})
       .then(function(r){db.close();return r||[];});
   });},
-  addTest:function(){var item=makeTestItem();return openDb().then(function(db){
-    return tx(db,'equipment','readwrite',function(st){st.put(item);})
-      .then(function(){db.close();return item;});
-  });},
-  remove:function(id){return openDb().then(function(db){
-    return tx(db,'equipment','readwrite',function(st){st.delete(id);})
-      .then(function(){db.close();});
-  });}
+  addTest:function(){
+    var item=makeTestItem();
+    return window.LiveFactoryWriteCoordinator.withWriteLock('indexedDB:'+DB_NAME+':equipment',function(){
+      return openDb().then(function(db){
+        return tx(db,'equipment','readwrite',function(st){st.put(item);})
+          .then(function(){db.close();return item;},function(error){db.close();throw error;});
+      });
+    });
+  },
+  remove:function(id){
+    return window.LiveFactoryWriteCoordinator.withWriteLock('indexedDB:'+DB_NAME+':equipment',function(){
+      return openDb().then(function(db){
+        return tx(db,'equipment','readwrite',function(st){st.delete(id);})
+          .then(function(){db.close();},function(error){db.close();throw error;});
+      });
+    });
+  }
 };
 window.LiveFactoryLibrary=api;
 function render(items){

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>LIVE-FACTORY – ZIP evaluation</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: #0b0f14; color: #e8edf2; }
+    main { max-width: 760px; margin: auto; }
+    h1 { font-size: 1.35rem; }
+    p { line-height: 1.55; color: #b8c2cc; }
+    button, select { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid #526170; background: #18212b; color: inherit; font: inherit; }
+    button:disabled { opacity: .5; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #111923; border: 1px solid #293746; border-radius: 10px; padding: 12px; min-height: 120px; direction: ltr; text-align: left; }
+    .warning { border-inline-start: 3px solid #d69e36; padding-inline-start: 12px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>בדיקת ספריות ZIP – LIVE-FACTORY</h1>
+  <p class="warning">כלי בדיקה מבודד בלבד. אינו נטען באפליקציה, אינו משנה נתוני מפעל ואינו חלק מה־Service Worker. טעינת הספריות מתבצעת מ־CDN לצורך השוואת אבטיפוס בלבד; אין להשתמש ב־CDN במימוש הסופי.</p>
+  <p>הבדיקה משווה יצירה ופתיחה של ZIP בשתי ספריות, עם נתונים דחיסים ונתונים דמויי־בינאריים. היא מודדת זמן, גודל ארכיון ואימות round-trip. באייפון יש להתחיל ב־5MB; בדיקת 50MB מיועדת למכשיר עם זיכרון פנוי רב ועדיף למחשב.</p>
+  <div class="controls">
+    <label for="size">גודל נתונים:</label>
+    <select id="size">
+      <option value="5">5 MB – iPhone recommended</option>
+      <option value="10">10 MB</option>
+      <option value="25">25 MB</option>
+      <option value="50">50 MB – advanced / desktop preferred</option>
+    </select>
+    <button id="run">התחל בדיקה</button>
+    <button id="copy" disabled>העתק תוצאות</button>
+  </div>
+  <pre id="output" aria-live="polite">מוכן לבדיקה.</pre>
+</main>
+<script type="module">
+  import { runZipEvaluation } from "./zip-evaluation.js";
+  const runButton = document.querySelector("#run");
+  const copyButton = document.querySelector("#copy");
+  const sizeSelect = document.querySelector("#size");
+  const output = document.querySelector("#output");
+  let lastResult = "";
+  runButton.addEventListener("click", async () => {
+    runButton.disabled = true;
+    copyButton.disabled = true;
+    output.textContent = "טוען ספריות ומכין נתונים…";
+    try {
+      lastResult = await runZipEvaluation(Number(sizeSelect.value), (message) => {
+        output.textContent += "\n" + message;
+      });
+      output.textContent += "\n\n" + lastResult;
+      copyButton.disabled = false;
+    } catch (error) {
+      output.textContent += "\nERROR: " + (error?.stack || error);
+    } finally {
+      runButton.disabled = false;
+    }
+  });
+  copyButton.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(lastResult);
+    copyButton.textContent = "הועתק";
+    setTimeout(() => { copyButton.textContent = "העתק תוצאות"; }, 1500);
+  });
+</script>
+</body>
+</html>

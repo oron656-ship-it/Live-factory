@@ -4,6 +4,7 @@
   var ACTIVE_DB = "live-factory-equipment-library";
    var STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
   var busy = false;
+  var startupRecoveryPromise = null;
 
   function fail(message) { throw new Error("Backup restore: " + message); }
   function modules() {
@@ -534,7 +535,14 @@
     }
   }
 
-  async function checkStartupRecovery() {
+  function checkStartupRecovery() {
+    if (!startupRecoveryPromise) {
+      startupRecoveryPromise = checkStartupRecoveryOnce();
+    }
+    return startupRecoveryPromise;
+  }
+
+  async function checkStartupRecoveryOnce() {
     var coordinator = global.LiveFactoryWriteCoordinator;
     var store = global.LiveFactoryBackupStore;
     var staging = global.LiveFactoryRestoreStaging;

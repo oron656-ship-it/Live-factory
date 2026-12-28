@@ -22,14 +22,14 @@
 <main>
   <h1>בדיקת ספריות ZIP – LIVE-FACTORY</h1>
   <p class="warning">כלי בדיקה מבודד בלבד. אינו נטען באפליקציה, אינו משנה נתוני מפעל ואינו חלק מה־Service Worker. טעינת הספריות מתבצעת מ־CDN לצורך השוואת אבטיפוס בלבד; אין להשתמש ב־CDN במימוש הסופי.</p>
-  <p>הבדיקה משווה יצירה ופתיחה של ZIP בשתי ספריות, עם נתונים דחיסים ונתונים דמויי־בינאריים. היא מודדת זמן, גודל ארכיון ואימות round-trip. יש להריץ ב־Safari באייפון ולשמור את התוצאות.</p>
+  <p>הבדיקה משווה יצירה ופתיחה של ZIP בשתי ספריות, עם נתונים דחיסים ונתונים דמויי־בינאריים. היא מודדת זמן, גודל ארכיון ואימות round-trip. באייפון יש להתחיל ב־5MB; בדיקת 50MB מיועדת למכשיר עם זיכרון פנוי רב ועדיף למחשב.</p>
   <div class="controls">
     <label for="size">גודל נתונים:</label>
     <select id="size">
-      <option value="5">5 MB</option>
+      <option value="5">5 MB – iPhone recommended</option>
+      <option value="10">10 MB</option>
       <option value="25">25 MB</option>
-      <option value="50">50 MB</option>
-      <option value="100">100 MB</option>
+      <option value="50">50 MB – advanced / desktop preferred</option>
     </select>
     <button id="run">התחל בדיקה</button>
     <button id="copy" disabled>העתק תוצאות</button>

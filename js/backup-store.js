@@ -3,7 +3,7 @@
 
   const DB_NAME = "live-factory-backup-v1";
   const DB_VERSION = 1;
-  const BACKUP_STORES = ["backups", "meta", "recovery"];
+  const BACKUP_STORES = Object.freeze(["backups", "meta", "recovery"]);
   const RECOVERY_STATUSES = new Set([
     "prepared", "applying", "verifying", "completed",
     "rollback_required", "rolled_back", "recovery_required"
@@ -132,7 +132,7 @@
 
   function validateBackupRecord(record) {
     if (!record || typeof record.id !== "string" || !record.id ||
-        !["building", "protection"].includes(record.status) ||
+        record.status !== "building" ||
         !["regular", "protection"].includes(record.type) ||
         !(record.archive instanceof Blob) || !Number.isSafeInteger(record.size) ||
         record.size <= 0 || record.archive.size !== record.size) {
@@ -151,6 +151,7 @@
   }
 
   function getBackup(id) {
+    requireAccess();
     if (typeof id !== "string" || !id) return Promise.reject(new Error("מזהה גיבוי לא תקין."));
     return runTransaction(["backups"], "readonly", function (tx, setResult) {
       const request = tx.objectStore("backups").get(id);
@@ -159,6 +160,7 @@
   }
 
   function listBackups() {
+    requireAccess();
     return runTransaction(["backups"], "readonly", function (tx, setResult) {
       const result = [];
       const request = tx.objectStore("backups").openCursor();
@@ -182,7 +184,7 @@
         const request = store.get(id);
         request.onsuccess = function () {
           const record = request.result;
-          if (!record || record.status !== "building" || record.type !== "regular") {
+          if (!record || record.status !== "building") {
             abort(new Error("לא ניתן לאשר גיבוי שאינו במצב בנייה."));
             return;
           }
@@ -221,6 +223,7 @@
   }
 
   function listRecovery() {
+    requireAccess();
     return runTransaction(["recovery"], "readonly", function (tx, setResult) {
       const result = [];
       const request = tx.objectStore("recovery").openCursor();
@@ -234,6 +237,7 @@
   }
 
   function getRecovery(restoreId) {
+    requireAccess();
     return runTransaction(["recovery"], "readonly", function (tx, setResult) {
       const request = tx.objectStore("recovery").get(restoreId);
       request.onsuccess = function () { setResult(request.result || null); };
@@ -254,6 +258,7 @@
   }
 
   function getMeta(key) {
+    requireAccess();
     return runTransaction(["meta"], "readonly", function (tx, setResult) {
       const request = tx.objectStore("meta").get(key);
       request.onsuccess = function () { setResult(request.result || null); };

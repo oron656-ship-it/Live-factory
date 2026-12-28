@@ -63,6 +63,7 @@
     window.zipjs = {};
     window.LiveFactoryBackupStore = {
       addBackup: async function (record) { records.push(record); },
+      getBackup: async function (id) { return records.find(function (record) { return record.id === id; }) || null; },
       markBackupValid: async function (id, integrity) {
         var record = records.find(function (item) { return item.id === id; });
         if (!record || record.status !== "building") throw new Error("missing building record");

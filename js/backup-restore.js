@@ -2,8 +2,7 @@
   "use strict";
 
   var ACTIVE_DB = "live-factory-equipment-library";
-  var STAGING_DB = "live-factory-restore-staging-v1";
-  var STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
+   var STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
   var LS_PREFIXES = ["live-factory-", "lf-"];
   var busy = false;
 
@@ -13,14 +12,15 @@
     var store = global.LiveFactoryBackupStore;
     var manager = global.LiveFactoryBackupManager;
     var snapshot = global.LiveFactoryBackupSnapshot;
+    var staging = global.LiveFactoryRestoreStaging;
     var serializer = global.LiveFactoryBackupSerializer;
     var integrity = global.LiveFactoryBackupIntegrity;
-    if (!c || !store || !manager || !snapshot || !serializer || !integrity || !c.canBackupRestore()) {
+    if (!c || !store || !manager || !snapshot || !staging || !serializer || !integrity || !c.canBackupRestore()) {
       fail("שחזור זמין רק כאשר כל מודולי הגיבוי נטענו ובדפדפן התומך ב-Web Locks.");
     }
     return {
       coordinator: c, store: store, manager: manager, snapshot: snapshot,
-      serializer: serializer, integrity: integrity
+      staging: staging, serializer: serializer, integrity: integrity
     };
   }
   function newId() {
@@ -274,7 +274,7 @@
     return verified.snapshot;
   }
 
-  async function rollback(protectionSnapshot, coordinator, log, store) {
+  async function rollback(protectionSnapshot, coordinator, log, store, staging) {
     try {
       validateSnapshot(protectionSnapshot);
       await applySnapshot(protectionSnapshot, coordinator);
@@ -283,6 +283,9 @@
       log.lastCompletedStep = "rollback_verified";
       log.updatedAt = new Date().toISOString();
       await store.putRecovery(log);
+      if (staging) {
+        try { await staging.setStatus(log.restoreId, "rolled_back", { lastCompletedStep: "rollback_verified" }); } catch (_) {}
+      }
       return true;
     } catch (error) {
       log.status = "recovery_required";
@@ -290,6 +293,9 @@
       log.lastCompletedStep = "rollback_failed";
       log.updatedAt = new Date().toISOString();
       try { await store.putRecovery(log); } catch (_) {}
+      if (staging) {
+        try { await staging.setStatus(log.restoreId, "recovery_required", { error: log.error }); } catch (_) {}
+      }
       throw new Error("השחזור נכשל וגם החזרה למצב הקודם נכשלה. העבודה הרגילה חייבת להיעצר עד להתאוששות: " + log.error);
     }
   }
@@ -305,7 +311,7 @@
       status: "prepared",
       source: sourceLabel || "file",
       protectionBackupId: null,
-      stagingDatabase: STAGING_DB,
+      stagingDatabase: "live-factory-restore-staging-v1",
       startedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       lastCompletedStep: "validation_pending",
@@ -331,37 +337,49 @@
       validateSnapshot(protectionSnapshot);
 
       stageWritten = true;
-      await writeStores(STAGING_DB, targetSnapshot);
-      var stagedStores = await readStores(STAGING_DB);
-      await verifySnapshotContent(targetSnapshot, stagedStores);
+      await m.staging.begin(restoreId, {
+        source: log.source,
+        protectionBackupId: protectionId
+      });
+      await m.staging.writeSnapshot(restoreId, targetSnapshot);
+      var stagedSnapshot = await m.staging.readSnapshot(restoreId);
+      validateSnapshot(stagedSnapshot);
+      await verifySnapshotContent(targetSnapshot, stagedSnapshot.stores);
+      if (JSON.stringify(targetSnapshot.localStorage) !== JSON.stringify(stagedSnapshot.localStorage)) {
+        fail("בדיקת LocalStorage ב-staging נכשלה.");
+      }
       log.status = "applying";
       log.updatedAt = new Date().toISOString();
       log.lastCompletedStep = "staging_verified";
       await m.store.putRecovery(log);
+      await m.staging.setStatus(restoreId, "applying");
 
-      await applySnapshot(targetSnapshot, m.coordinator);
+      await applySnapshot(stagedSnapshot, m.coordinator);
       log.status = "verifying";
       log.updatedAt = new Date().toISOString();
       log.lastCompletedStep = "active_data_applied";
       await m.store.putRecovery(log);
-      await verifyActive(targetSnapshot);
+      await m.staging.setStatus(restoreId, "verifying");
+      await verifyActive(stagedSnapshot);
 
       log.status = "completed";
       log.updatedAt = new Date().toISOString();
       log.lastCompletedStep = "active_data_verified";
       await m.store.putRecovery(log);
+      await m.staging.setStatus(restoreId, "completed");
       return { restoreId: restoreId, status: "completed", protectionBackupId: protectionId };
     } catch (error) {
       if (protectionId) {
         try {
           var protectionData = await loadProtectionSnapshot(protectionId, m);
-          await rollback(protectionData, m.coordinator, log, m.store);
+          await rollback(protectionData, m.coordinator, log, m.store, m.staging);
         } catch (rollbackError) {
           log.status = "recovery_required";
           log.error = String(rollbackError && rollbackError.message || rollbackError);
           log.lastCompletedStep = "protection_restore_unavailable";
           log.updatedAt = new Date().toISOString();
           try { await m.store.putRecovery(log); } catch (_) {}
+          try { await m.staging.setStatus(restoreId, "recovery_required", { error: log.error }); } catch (_) {}
           keepMaintenance = true;
           throw new Error("לא ניתן לשחזר אוטומטית: גיבוי ההגנה אינו זמין או אינו תקין. יש לעצור עבודה עד להתאוששות: " + log.error);
         }
@@ -376,21 +394,11 @@
     } finally {
       busy = false;
       if (releaseMaintenance && !keepMaintenance) releaseMaintenance();
-      if (stageWritten) {
-        try { await deleteStagingDatabase(); } catch (_) {}
+      if (stageWritten && !keepMaintenance &&
+          (log.status === "completed" || log.status === "rolled_back")) {
+        try { await m.staging.clear(); } catch (_) {}
       }
     }
-  }
-
-  function deleteStagingDatabase() {
-    return new Promise(function (resolve, reject) {
-      var request;
-      try { request = global.indexedDB.deleteDatabase(STAGING_DB); }
-      catch (error) { reject(error); return; }
-      request.onsuccess = function () { resolve(true); };
-      request.onerror = function () { reject(request.error || makeError("ניקוי staging נכשל.")); };
-      request.onblocked = function () { reject(makeError("ניקוי staging חסום על ידי לשונית אחרת.")); };
-    });
   }
 
   async function restoreFromBackup(id) {
@@ -414,7 +422,14 @@
       return ["prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(record.status) !== -1;
     });
     if (!pending.length) {
-      try { await deleteStagingDatabase(); } catch (_) {}
+      var session = await m.staging.getMeta("session");
+      if (session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1) {
+        keepMaintenance = true;
+        throw new Error("נמצא staging פעיל ללא יומן התאוששות תואם. העבודה נשארת חסומה כדי למנוע דריסת נתונים.");
+      }
+      if (session) {
+        try { await m.staging.clear(); } catch (_) {}
+      }
       releaseMaintenance();
       return { recovered: 0 };
     }
@@ -425,7 +440,7 @@
         var log = pending[i];
         try {
           var protection = await loadProtectionSnapshot(log.protectionBackupId, m);
-          await rollback(protection, m.coordinator, log, m.store);
+          await rollback(protection, m.coordinator, log, m.store, m.staging);
           recovered++;
         } catch (error) {
           log.status = "recovery_required";
@@ -436,7 +451,7 @@
           throw new Error("נדרשת התאוששות ידנית. לא ניתן לאשר שהמפעל חזר למצב תקין: " + log.error);
         }
       }
-      try { await deleteStagingDatabase(); } catch (_) {}
+      try { await m.staging.clear(); } catch (_) {}
       return { recovered: recovered };
     } finally {
       busy = false;

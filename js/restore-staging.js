@@ -121,19 +121,28 @@
   function begin(restoreId, metadata) {
     if (typeof restoreId !== "string" || !restoreId) return Promise.reject(new Error("מזהה שחזור לא תקין."));
     return withStageLock("begin", function () {
-      return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult) {
-        tx.objectStore("meta").clear();
-        tx.objectStore("localStorage").clear();
-        tx.objectStore("records").clear();
-        const record = {
-          key: "session",
-          restoreId: restoreId,
-          status: "building",
-          startedAt: new Date().toISOString(),
-          metadata: metadata || null
+      return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult, abort) {
+        const meta = tx.objectStore("meta");
+        const current = meta.get("session");
+        current.onsuccess = function () {
+          const previous = current.result;
+          if (previous && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(previous.status) !== -1) {
+            abort(new Error("קיים שחזור קודם שלא הושלם. יש להשלים התאוששות לפני יצירת staging חדש."));
+            return;
+          }
+          meta.clear();
+          tx.objectStore("localStorage").clear();
+          tx.objectStore("records").clear();
+          const record = {
+            key: "session",
+            restoreId: restoreId,
+            status: "building",
+            startedAt: new Date().toISOString(),
+            metadata: metadata || null
+          };
+          const request = meta.put(record);
+          request.onsuccess = function () { setResult(record); };
         };
-        const request = tx.objectStore("meta").put(record);
-        request.onsuccess = function () { setResult(record); };
       });
     });
   }
@@ -143,9 +152,16 @@
       return Promise.reject(new Error("רשומת LocalStorage לא תקינה."));
     }
     return withStageLock("localStorage", function () {
-      return runTransaction(["localStorage"], "readwrite", function (tx, setResult) {
-        const request = tx.objectStore("localStorage").add({ key: key, rawValue: rawValue });
-        request.onsuccess = function () { setResult(key); };
+      return runTransaction(["meta", "localStorage"], "readwrite", function (tx, setResult, abort) {
+        const current = tx.objectStore("meta").get("session");
+        current.onsuccess = function () {
+          if (!current.result || current.result.status !== "building") {
+            abort(new Error("אין session פעיל לכתיבה ל־staging."));
+            return;
+          }
+          const request = tx.objectStore("localStorage").add({ key: key, rawValue: rawValue });
+          request.onsuccess = function () { setResult(key); };
+        };
       });
     });
   }
@@ -158,10 +174,17 @@
       return Promise.reject(error);
     }
     return withStageLock("records", function () {
-      return runTransaction(["records"], "readwrite", function (tx, setResult) {
-        const record = { storeName: storeName, key: key, value: value };
-        const request = tx.objectStore("records").add(record);
-        request.onsuccess = function () { setResult({ storeName: storeName, key: key }); };
+      return runTransaction(["meta", "records"], "readwrite", function (tx, setResult, abort) {
+        const current = tx.objectStore("meta").get("session");
+        current.onsuccess = function () {
+          if (!current.result || current.result.status !== "building") {
+            abort(new Error("אין session פעיל לכתיבה ל־staging."));
+            return;
+          }
+          const record = { storeName: storeName, key: key, value: value };
+          const request = tx.objectStore("records").add(record);
+          request.onsuccess = function () { setResult({ storeName: storeName, key: key }); };
+        };
       });
     });
   }
@@ -219,7 +242,7 @@
     requireAccess();
     return runTransaction(["records"], "readonly", function (tx, setResult, abort) {
       const result = { count: 0 };
-      const request = tx.objectStore("records").index("storeName").openCursor(IDBKeyRange.only(storeName));
+      const request = tx.objectStore("records").index("storeName").openCursor(global.IDBKeyRange.only(storeName));
       request.onsuccess = function () {
         const cursor = request.result;
         if (!cursor) { setResult(result); return; }
@@ -240,11 +263,20 @@
 
   function clear() {
     return withStageLock("clear", function () {
-      return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult) {
-        tx.objectStore("meta").clear();
-        tx.objectStore("localStorage").clear();
-        tx.objectStore("records").clear();
-        setResult(true);
+      return runTransaction(["meta", "localStorage", "records"], "readwrite", function (tx, setResult, abort) {
+        const meta = tx.objectStore("meta");
+        const current = meta.get("session");
+        current.onsuccess = function () {
+          const previous = current.result;
+          if (previous && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(previous.status) !== -1) {
+            abort(new Error("לא ניתן למחוק staging של שחזור שלא הושלם."));
+            return;
+          }
+          meta.clear();
+          tx.objectStore("localStorage").clear();
+          tx.objectStore("records").clear();
+          setResult(true);
+        };
       });
     });
   }

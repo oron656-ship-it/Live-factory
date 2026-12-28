@@ -549,7 +549,6 @@
     if (!coordinator || !store || !staging) {
       fail("מודולי ההתאוששות לא נטענו. לא ניתן לאמת אם קיים שחזור קודם שלא הושלם.");
     }
-    if (coordinator.canBackupRestore()) return recoverPending();
     if (!global.indexedDB) return { recovered: 0, backupRestoreUnavailable: true };
     var results = await Promise.all([store.peekRecovery(), staging.peekSession()]);
     var pending = results[0].some(function (record) {
@@ -557,6 +556,11 @@
     });
     var session = results[1];
     var activeStage = session && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(session.status) !== -1;
+    var completedStage = session && ["completed", "rolled_back"].indexOf(session.status) !== -1;
+    if (coordinator.canBackupRestore()) {
+      if (pending || activeStage || completedStage) return recoverPending();
+      return { recovered: 0, backupRestoreUnavailable: false, readOnly: false };
+    }
     if (pending || activeStage) {
       fail("נמצא שחזור קודם שלא הושלם. יש להמתין ללשונית העריכה או לפתוח את המפעל בדפדפן התומך ב-Web Locks כדי לבצע התאוששות בטוחה.");
     }

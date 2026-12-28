@@ -22,6 +22,7 @@
     if (!coordinator.canBackupRestore()) {
       fail("גיבוי ושחזור זמינים רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
     }
+    if (!(global.zipjs || global.zip)) fail("ספריית ZIP המקומית לא נטענה.");
     return { coordinator: coordinator, snapshot: snapshot, serializer: serializer,
       archive: archive, integrity: integrity, store: store };
   }
@@ -36,6 +37,21 @@
 
   function jsonBlob(value) {
     return new Blob([JSON.stringify(value)], { type: "application/json" });
+  }
+
+  async function getAppVersion() {
+    if (global.LIVE_FACTORY_VERSION) return String(global.LIVE_FACTORY_VERSION);
+    var meta = global.document && global.document.querySelector
+      ? global.document.querySelector('meta[name="live-factory-version"]') : null;
+    if (meta && meta.content) return meta.content;
+    try {
+      if (global.caches && typeof global.caches.keys === "function") {
+        var keys = await global.caches.keys();
+        var match = keys.filter(function (key) { return key.indexOf("live-factory-") === 0; })[0];
+        if (match) return match.slice("live-factory-".length);
+      }
+    } catch (_) {}
+    return "unknown";
   }
 
   async function checkAvailableSpace(requiredBytes) {
@@ -81,7 +97,7 @@
       format: FORMAT,
       formatVersion: FORMAT_VERSION,
       createdAt: new Date().toISOString(),
-      appVersion: global.LIVE_FACTORY_VERSION || (versionMeta && versionMeta.content) || "unknown",
+      appVersion: await getAppVersion(),
       payload: "factory.json",
       libraryStores: snapshot.storeNames,
       localStorageKeys: snapshot.localStorage.map(function (entry) { return entry[0]; }),
@@ -117,12 +133,14 @@
 
   async function verifyArchive(archiveBlob, modules) {
     var parsed = new Map();
+    var actualBlobs = new Map();
     var binaryEntries = [];
     var seen = new Set();
     var metadata = await modules.archive.open(archiveBlob, global.zipjs || global.zip, {
       onEntry: async function (entry) {
         if (seen.has(entry.path)) fail("רשומת ארכיון כפולה: " + entry.path);
         seen.add(entry.path);
+        actualBlobs.set(entry.path, entry.blob);
         if (entry.path === "manifest.json" || entry.path === "integrity.json" ||
             entry.path === "factory.json") {
           parsed.set(entry.path, JSON.parse(await entry.blob.text()));
@@ -136,36 +154,53 @@
 
     var manifest = parsed.get("manifest.json");
     var integrityFile = parsed.get("integrity.json");
-    var payload = parsed.get("factory.json");
+    var snapshot = parsed.get("factory.json");
+    var manifestBlob = actualBlobs.get("manifest.json");
     if (!manifest || manifest.format !== FORMAT || manifest.formatVersion !== FORMAT_VERSION ||
+        manifest.payload !== "factory.json" || !manifest.integrityHash ||
         !integrityFile || integrityFile.algorithm !== modules.integrity.algorithm ||
-        !Array.isArray(integrityFile.entries) || !payload) {
+        !Array.isArray(integrityFile.entries) || !snapshot) {
       fail("קובץ SIMLAB חסר או בגרסה שאינה נתמכת.");
     }
+
     var integrityEntries = integrityFile.entries;
     var paths = new Set();
+    var hasManifest = false;
+    var hasFactory = false;
     for (var i = 0; i < integrityEntries.length; i++) {
       var record = integrityEntries[i];
-      if (!record || typeof record.path !== "string" || paths.has(record.path)) fail("רשומת שלמות כפולה או לא תקינה.");
-      paths.add(record.path);
-      var itemBlob;
-      if (record.path === "manifest.json") itemBlob = jsonBlob(manifest);
-      else if (record.path === "factory.json") itemBlob = jsonBlob(payload);
-      else {
-        var binary = binaryEntries.find(function (entry) { return entry.path === record.path; });
-        itemBlob = binary && binary.blob;
+      if (!record || typeof record.path !== "string" || paths.has(record.path)) {
+        fail("רשומת שלמות כפולה או לא תקינה.");
       }
+      paths.add(record.path);
+      if (record.path === "integrity.json") fail("integrity.json אינו יכול לאמת את עצמו.");
+      if (record.path === "manifest.json") hasManifest = true;
+      if (record.path === "factory.json") hasFactory = true;
+      if (record.path !== "manifest.json" && record.path !== "factory.json" &&
+          record.path.indexOf("blobs/") !== 0) {
+        fail("נתיב payload לא מוכר: " + record.path);
+      }
+      var itemBlob = actualBlobs.get(record.path);
       if (!itemBlob || itemBlob.size !== record.size ||
           !(await modules.integrity.verifyBlob(itemBlob, record.digest))) {
         fail("בדיקת שלמות נכשלה בקובץ: " + record.path);
       }
     }
+
+    if (!hasManifest || !hasFactory || integrityEntries.length !== metadata.length - 1 ||
+        paths.size !== actualBlobs.size - 1) {
+      fail("מספר קובצי הארכיון אינו תואם לאינדקס השלמות.");
+    }
+
     var core = {
       algorithm: integrityFile.algorithm,
       entries: integrityEntries.filter(function (entry) { return entry.path !== "manifest.json"; })
     };
     var calculatedCore = await modules.integrity.hashBlob(jsonBlob(core));
-    if (calculatedCore.root !== manifest.integrityHash.root) fail("אינדקס השלמות של הארכיון שונה.");
+    if (calculatedCore.root !== manifest.integrityHash.root) {
+      fail("אינדקס השלמות של הארכיון שונה.");
+    }
+
     var referencedBinaryPaths = new Set(integrityEntries.filter(function (entry) {
       return entry.path.indexOf("blobs/") === 0;
     }).map(function (entry) { return entry.path; }));
@@ -173,18 +208,48 @@
         binaryEntries.some(function (entry) { return !referencedBinaryPaths.has(entry.path); })) {
       fail("קבצים בינאריים חסרים או לא משויכים.");
     }
-    var snapshot = await modules.serializer.decode(payload, binaryEntries, {
+
+    var decoded = await modules.serializer.decode(snapshot, binaryEntries, {
       maxNodes: 200000,
       maxBinaryBytes: 512 * 1024 * 1024
     });
-    if (!snapshot || !Array.isArray(snapshot.localStorage) ||
-        !snapshot.stores || !Array.isArray(snapshot.storeNames) ||
+    if (!decoded || !Array.isArray(decoded.localStorage) ||
+        !decoded.stores || !Array.isArray(decoded.storeNames) ||
+        decoded.storeNames.join("|") !== modules.snapshot.libraryStores.join("|") ||
+        manifest.libraryStores.join("|") !== modules.snapshot.libraryStores.join("|") ||
         modules.snapshot.libraryStores.some(function (name) {
-          return snapshot.storeNames.indexOf(name) === -1 || !Array.isArray(snapshot.stores[name]);
+          return !Array.isArray(decoded.stores[name]);
         })) {
       fail("מבנה נתוני המפעל בארכיון אינו מלא.");
     }
-    return { manifest: manifest, snapshot: snapshot, entryCount: metadata.length };
+
+    var localKeys = new Set();
+    decoded.localStorage.forEach(function (entry) {
+      if (!Array.isArray(entry) || entry.length !== 2 ||
+          typeof entry[0] !== "string" || typeof entry[1] !== "string" || localKeys.has(entry[0])) {
+        fail("רשומות LocalStorage בארכיון אינן תקינות.");
+      }
+      localKeys.add(entry[0]);
+    });
+    if (!Array.isArray(manifest.localStorageKeys) ||
+        manifest.localStorageKeys.length !== localKeys.size ||
+        manifest.localStorageKeys.some(function (key) { return !localKeys.has(key); })) {
+      fail("רשימת מפתחות LocalStorage אינה תואמת לתוכן הגיבוי.");
+    }
+
+    var expectedCounts = countRecords(decoded);
+    Object.keys(expectedCounts).forEach(function (key) {
+      if (!manifest.recordCounts || manifest.recordCounts[key] !== expectedCounts[key]) {
+        fail("מספר הרשומות אינו תואם עבור " + key + ".");
+      }
+    });
+
+    return {
+      manifest: manifest,
+      snapshot: decoded,
+      entryCount: metadata.length,
+      archiveDigest: await modules.integrity.hashBlob(archiveBlob)
+    };
   }
 
   async function createBackup(options) {
@@ -219,7 +284,13 @@
       await modules.store.addBackup(record);
       buildingStored = true;
 
-      await verifyArchive(created.blob, modules);
+      var storedRecord = await modules.store.getBackup(recordId);
+      if (!storedRecord || !(storedRecord.archive instanceof Blob) ||
+          storedRecord.archive.size !== created.blob.size ||
+          !(await modules.integrity.verifyBlob(storedRecord.archive, created.archiveDigest))) {
+        fail("הגיבוי הזמני שנכתב ל־IndexedDB לא עבר בדיקת קריאה חוזרת.");
+      }
+      await verifyArchive(storedRecord.archive, modules);
       var valid = await modules.store.markBackupValid(recordId, created.archiveDigest);
       backupValidated = true;
       var warnings = [];
@@ -250,10 +321,27 @@
     return verifyArchive(archiveBlob, modules);
   }
 
+  async function exportBackup(id) {
+    var modules = dependencies();
+    var record = await modules.store.getBackup(id);
+    if (!record || record.status !== "valid" || !(record.archive instanceof Blob)) {
+      fail("הגיבוי המבוקש אינו קיים או אינו מאומת.");
+    }
+    if (!(await modules.integrity.verifyBlob(record.archive, record.integrity))) {
+      fail("בדיקת checksum של הגיבוי המקומי נכשלה.");
+    }
+    await verifyArchive(record.archive, modules);
+    return {
+      blob: record.archive,
+      filename: "live-factory-" + String(record.createdAt).replace(/[:.]/g, "-") + ".simlab"
+    };
+  }
+
   global.LiveFactoryBackupManager = Object.freeze({
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
     createBackup: createBackup,
-    validateArchive: validateArchive
+    validateArchive: validateArchive,
+    exportBackup: exportBackup
   });
 })(window);

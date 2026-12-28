@@ -686,6 +686,10 @@
     padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));
     overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;font-family:inherit}
   #libraryScreen.open{display:block}
+  /* v117: library is inside #app; in rotated mode #app is oversized by
+     --rot-pad on every side, so pad the screen back or its header and
+     close button sit off-screen with no way out. */
+  #app.rotated #libraryScreen{z-index:70;padding:calc(var(--rot-pad) + 14px)}
   #libraryScreen .libHead{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin:0 auto 12px}
   #libraryScreen h2{margin:0;font-size:22px}
   #libraryScreen .libSub{max-width:760px;margin:0 auto 12px;color:#a9c6de;font-size:14px;line-height:1.5}
@@ -707,7 +711,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-116">
+<meta name="live-factory-version" content="2026-12-28-pwa-117">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores

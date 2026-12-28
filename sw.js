@@ -1,7 +1,7 @@
 const CACHE_PREFIX='live-factory-pwa-';
-const CACHE=CACHE_PREFIX+'2026-12-28-v116';
+const CACHE=CACHE_PREFIX+'2026-12-28-v117';
 const LEGACY_CACHE='live-factory-2026-12-28-pwa-115';
-const VERSION='116';
+const VERSION='117';
 
 const ASSETS=[
   './',

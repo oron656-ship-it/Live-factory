@@ -5813,11 +5813,21 @@ three/build/three.module.js:
     return supported && editor;
   }
 
+  function assertNoWriteErrors() {
+    if (errors.size) {
+      var first = errors.entries().next().value;
+      throw new Error("שמירה קודמת נכשלה (" + first[0] + "): " +
+        (first[1] && first[1].message || "שגיאה לא ידועה"));
+    }
+    return true;
+  }
+
   global.LiveFactoryWriteCoordinator = Object.freeze({
     acquireEditor: acquireEditor,
     withWriteLock: withWriteLock,
     writeLocalStorage: writeLocalStorage,
     flushWrites: flushWrites,
+    assertNoWriteErrors: assertNoWriteErrors,
     canBackupRestore: canBackupRestore,
     isEditor: function () { return editor; },
     supportsWebLocks: function () { return supported; },

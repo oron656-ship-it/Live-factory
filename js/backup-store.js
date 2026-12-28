@@ -233,7 +233,6 @@
   }
 
   function listRecovery() {
-    requireAccess();
     return runTransaction(["recovery"], "readonly", function (tx, setResult) {
       const result = [];
       const request = tx.objectStore("recovery").openCursor();
@@ -247,7 +246,6 @@
   }
 
   function getRecovery(restoreId) {
-    requireAccess();
     return runTransaction(["recovery"], "readonly", function (tx, setResult) {
       const request = tx.objectStore("recovery").get(restoreId);
       request.onsuccess = function () { setResult(request.result || null); };

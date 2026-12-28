@@ -5746,6 +5746,10 @@ three/build/three.module.js:
             return;
           }
           editor = true;
+          var app = document.getElementById("app");
+          if (app) app.style.pointerEvents = "";
+          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          overlay = null;
           finish({ supported: true, editor: true, backupRestoreAllowed: true });
           return new Promise(function (release) { releaseOwner = release; });
         }).catch(function () {
@@ -5827,10 +5831,19 @@ three/build/three.module.js:
   });
 
   global.addEventListener("pagehide", function () {
+    editor = false;
     if (releaseOwner) {
       var release = releaseOwner;
       releaseOwner = null;
       release();
+    }
+  });
+  global.addEventListener("pageshow", function (event) {
+    if (supported && event.persisted) {
+      acquireEditor().catch(function () {
+        editor = false;
+        showReadOnly();
+      });
     }
   });
 })(window);

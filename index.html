@@ -542,20 +542,6 @@
   #app.rotated #toolbar .seg button,#app.rotated #toolbar .navBtn{padding:0 5px;white-space:nowrap}
   #app.rotated #toolbar .brand small{font-size:10px}
 
-  /* v122: settings button added in v121 made the open toolbar wider
-     than the rotated screen: settings clipped, view buttons hidden
-     behind the save text. Compact rotated toolbar only (same design,
-     not enlarged): smaller padding/font, save text capped, every
-     button fully visible and readable. */
-  #app.rotated #toolbar{gap:3px;padding:5px 6px}
-  #app.rotated #toolbarToggle{padding:0 8px;font-size:13px}
-  #app.rotated #toolbar .brand{font-size:13px}
-  #app.rotated #toolbar .brand small{font-size:8.5px}
-  #app.rotated #toolbar .seg{flex:0 0 auto;padding:2px;gap:2px}
-  #app.rotated #toolbar .seg button{padding:0 5px;font-size:12px;min-height:36px}
-  #app.rotated #toolbar .navBtns{flex:0 0 auto;gap:3px}
-  #app.rotated #toolbar .navBtn{padding:0 5px;font-size:12px;min-height:36px}
-
   /* v46: small camera-align button above the joystick (approved).
      Aligns the camera straight wherever the user walked/turned.
      No other size/design change. */
@@ -710,6 +696,26 @@
      the 64px top offset and a 12px bottom margin, so every row is
      reachable by the panel's own scroll. Same size/design/colors. */
   #app.rotated #worldPanel{max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
+  /* v127: world/settings panel content is taller than the visible
+     rotated screen, so its lower rows were cut off. Two columns in
+     rotated mode: every row visible at once, no scrolling needed.
+     Top toolbar/settings button untouched. */
+  #app.rotated #worldPanel.open{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start;
+    width:min(470px,calc(var(--rot-w,100dvh) - 404px))}
+  #app.rotated #worldPanel>*{min-width:0}
+  #app.rotated #worldPanel>:nth-child(1){grid-column:1/-1;grid-row:1}
+  #app.rotated #worldPanel>:nth-child(2){grid-column:1;grid-row:2}
+  #app.rotated #worldPanel>:nth-child(3){grid-column:1;grid-row:3}
+  #app.rotated #worldPanel>:nth-child(4){grid-column:1;grid-row:4}
+  #app.rotated #worldPanel>:nth-child(5){grid-column:1;grid-row:5}
+  #app.rotated #worldPanel>:nth-child(6){grid-column:1;grid-row:6}
+  #app.rotated #worldPanel>:nth-child(7){grid-column:1;grid-row:7}
+  #app.rotated #worldPanel>:nth-child(8){grid-column:1;grid-row:8}
+  #app.rotated #worldPanel>:nth-child(9){grid-column:2;grid-row:2}
+  #app.rotated #worldPanel>:nth-child(10){grid-column:2;grid-row:3}
+  #app.rotated #worldPanel>:nth-child(11){grid-column:2;grid-row:4}
+  #app.rotated #worldPanel>:nth-child(12){grid-column:2;grid-row:5}
+  #app.rotated #worldPanel>:nth-child(14){grid-column:2;grid-row:6/9;margin-top:0}
   #libraryScreen .libHead{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin:0 auto 12px}
   #libraryScreen h2{margin:0;font-size:22px}
   #libraryScreen .libSub{max-width:760px;margin:0 auto 12px;color:#a9c6de;font-size:14px;line-height:1.5}
@@ -731,7 +737,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-126">
+<meta name="live-factory-version" content="2026-12-29-pwa-127">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -871,7 +877,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 126</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 127</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>

@@ -167,14 +167,14 @@
     setBusy(true, "מכין קובץ לייצוא…");
     try {
       var m = modules();
-      var record = await m.store.getBackup(id);
-      if (!record || record.status !== "valid" || !(record.archive instanceof Blob)) {
-        throw new Error("הגיבוי המקומי חסר או אינו תקין.");
+      var exported = await m.manager.exportBackup(id);
+      if (!exported || !(exported.blob instanceof Blob) || !exported.filename) {
+        throw new Error("מנוע הייצוא לא החזיר קובץ גיבוי מאומת.");
       }
-      var url = URL.createObjectURL(record.archive);
+      var url = URL.createObjectURL(exported.blob);
       var a = el("a");
       a.href = url;
-      a.download = "live-factory-" + record.createdAt.slice(0, 10) + ".simlab";
+      a.download = exported.filename;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -23,16 +23,17 @@
       var validLocalKeys = snapshot.localStorage.every(function (entry) {
         return Array.isArray(entry) && entry.length === 2 &&
           typeof entry[0] === "string" && typeof entry[1] === "string" &&
+          (entry[0].indexOf("live-factory-") === 0 || entry[0].indexOf("lf-") === 0) &&
           entry[0] !== "live-factory:editor-lease:v1";
       });
-      var includesUnprefixedKey = snapshot.localStorage.some(function (entry) {
-        return entry[0].indexOf("backup-test-unprefixed-") === 0 && entry[1] === "raw-origin-value";
+      var excludesUnprefixedKey = !snapshot.localStorage.some(function (entry) {
+        return entry[0].indexOf("backup-test-unprefixed-") === 0;
       });
       var counted = required.reduce(function (sum, name) { return sum + snapshot.stores[name].length; }, 0);
       var lines = [
         "PASS capture completed without writing to active stores",
         (validStores ? "PASS" : "FAIL") + " all six equipment stores are present",
-        (validLocalKeys && includesUnprefixedKey ? "PASS" : "FAIL") + " all origin localStorage keys are included except the editor lease",
+        (validLocalKeys && excludesUnprefixedKey ? "PASS" : "FAIL") + " only Live Factory keys are included; other apps are excluded",
         (counted === snapshot.totalRecords ? "PASS" : "FAIL") + " record count matches cursor reads",
         "LocalStorage keys: " + snapshot.localStorageCount,
         "IndexedDB records: " + snapshot.totalRecords,
@@ -40,7 +41,7 @@
         "Captured at: " + snapshot.capturedAt
       ];
       output.textContent = lines.join("\n");
-      if (!validStores || !validLocalKeys || !includesUnprefixedKey || counted !== snapshot.totalRecords) {
+      if (!validStores || !validLocalKeys || !excludesUnprefixedKey || counted !== snapshot.totalRecords) {
         throw new Error("Snapshot checks failed.");
       }
     } catch (error) {

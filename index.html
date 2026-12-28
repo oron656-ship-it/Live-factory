@@ -6018,6 +6018,7 @@ three/build/three.module.js:
     if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
     if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
     var run = function () {
+      if (!editor) throw new Error("Editor ownership was lost before the write lock was acquired.");
       if (!supported && !verifyFallbackOwnership()) throw new Error("Fallback editor lease was lost; write blocked.");
       return Promise.resolve().then(task).then(function (value) {
         errors.delete(String(key));

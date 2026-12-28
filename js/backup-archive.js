@@ -5,6 +5,7 @@
     maxEntries: 100000,
     maxEntryBytes: 512 * 1024 * 1024,
     maxTotalBytes: 512 * 1024 * 1024,
+    maxArchiveBytes: 64 * 1024 * 1024,
     maxCompressionRatio: 1100
   });
 
@@ -92,7 +93,7 @@
     requireZipApi(zip);
     const limits = resolveLimits(options);
     if (!(archiveBlob instanceof Blob) || archiveBlob.size < 22 ||
-        archiveBlob.size > limits.maxTotalBytes + 64 * 1024 * 1024) {
+        archiveBlob.size > limits.maxArchiveBytes) {
       fail("archive size is invalid or exceeds limit");
     }
 
@@ -127,11 +128,34 @@
 
       const onEntry = options && typeof options.onEntry === "function" ? options.onEntry : null;
       const extracted = onEntry ? null : [];
+      let extractedBytes = 0;
       for (const item of metadata) {
-        const blob = await item.entry.getData(new zip.BlobWriter("application/octet-stream"));
-        if (!(blob instanceof Blob) || blob.size !== item.size) {
-          fail("extracted entry size mismatch: " + item.path);
+        let observedBytes = 0;
+        const writer = new zip.BlobWriter("application/octet-stream");
+        const blob = await item.entry.getData(writer, {
+          strictness: "strict",
+          checkCrc32: true,
+          onprogress: function (progress) {
+            if (!Number.isFinite(progress) || progress < 0) fail("invalid extraction progress: " + item.path);
+            observedBytes = Math.max(observedBytes, progress);
+            if (observedBytes > limits.maxEntryBytes ||
+                extractedBytes + observedBytes > limits.maxTotalBytes) {
+              fail("actual extracted data exceeds safety limits: " + item.path);
+            }
+          },
+          onend: function (computedSize) {
+            if (!Number.isSafeInteger(computedSize) || computedSize < 0 ||
+                computedSize > limits.maxEntryBytes ||
+                extractedBytes + computedSize > limits.maxTotalBytes) {
+              fail("actual extracted entry exceeds safety limits: " + item.path);
+            }
+          }
+        });
+        if (!(blob instanceof Blob) || blob.size !== item.size || blob.size > limits.maxEntryBytes) {
+          fail("extracted entry size mismatch or limit exceeded: " + item.path);
         }
+        extractedBytes += blob.size;
+        if (extractedBytes > limits.maxTotalBytes) fail("actual archive size exceeds total extraction limit");
         const result = { path: item.path, blob: blob, size: blob.size };
         if (onEntry) await onEntry(result);
         else extracted.push(result);

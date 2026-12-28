@@ -54,3 +54,9 @@ assert(html.includes('#app.rotated #eventsPanel:has(#eventsKeyboard.open)'),'rot
 
 // v137: keyboard keys spaced apart, easier to type
 assert(html.includes('#eventsKeyboard .kbRow{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}'),'keyboard keys must have 10px spacing');
+
+// v138: choosing settings/events closes top menu
+assert(html.includes('function collapseToolbar()'),'collapseToolbar missing');
+assert((html.match(/collapseToolbar\(\);/g)||[]).length>=2,'settings/events must collapse toolbar');
+assert(html.includes("id:'menuClosesOnSettings'"),'menuClosesOnSettings locked check missing');
+console.log('v138 menu-close: PASS');

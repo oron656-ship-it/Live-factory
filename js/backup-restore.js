@@ -147,9 +147,13 @@
       };
       request.onsuccess = function () {
         var db = request.result;
-        if (STORES.some(function (storeName) { return !db.objectStoreNames.contains(storeName); })) {
+        var actualStores = Array.from(db.objectStoreNames);
+        var missingStores = STORES.filter(function (storeName) { return actualStores.indexOf(storeName) === -1; });
+        var unexpectedStores = actualStores.filter(function (storeName) { return STORES.indexOf(storeName) === -1; });
+        if (missingStores.length || unexpectedStores.length) {
           db.close();
-          reject(makeError("מסד הנתונים אינו מכיל את כל ה-Stores הנדרשים."));
+          reject(makeError("מבנה מסד הנתונים אינו תואם: חסרים [" + missingStores.join(", ") +
+            "], נוספים [" + unexpectedStores.join(", ") + "]. לא בוצע שחזור חלקי."));
           return;
         }
         db.onversionchange = function () { db.close(); };

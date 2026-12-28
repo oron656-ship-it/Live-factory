@@ -270,7 +270,7 @@
     if (!record || record.type !== "protection" || record.status !== "valid") {
       fail("גיבוי ההגנה לפני השחזור חסר או אינו תקין.");
     }
-    var verified = await modulesRef.manager.validateArchive(record.archive);
+    var verified = await modulesRef.manager.validateStoredBackup(record.archive);
     return verified.snapshot;
   }
 
@@ -300,7 +300,7 @@
     }
   }
 
-  async function restoreArchive(archiveBlob, sourceLabel) {
+  async function restoreArchive(archiveBlob, sourceLabel, internalSource) {
     if (busy) fail("פעולת שחזור אחרת כבר מתבצעת.");
     var m = modules();
     busy = true;
@@ -329,7 +329,9 @@
       if (priorStage && ["building", "prepared", "applying", "verifying", "rollback_required", "recovery_required"].indexOf(priorStage.status) !== -1) {
         fail("קיים staging קודם שלא הושלם. יש לבצע התאוששות לפני שחזור נוסף.");
       }
-      var validated = await m.manager.validateArchive(archiveBlob);
+      var validated = internalSource
+        ? await m.manager.validateStoredBackup(archiveBlob)
+        : await m.manager.validateArchive(archiveBlob);
       var targetSnapshot = validated.snapshot;
       validateSnapshot(targetSnapshot);
 
@@ -413,7 +415,7 @@
     var m = modules();
     var record = await m.store.getBackup(id);
     if (!record || record.status !== "valid") fail("הגיבוי המקומי לא נמצא או אינו תקין.");
-    return restoreArchive(record.archive, "local:" + id);
+    return restoreArchive(record.archive, "local:" + id, true);
   }
 
   async function restoreFromFile(file) {

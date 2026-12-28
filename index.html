@@ -6001,6 +6001,7 @@ three/build/three.module.js:
   }
   global.addEventListener("pagehide", function () {
     disposed = true;
+    editor = false;
     if (releaseOwner) {
       var release = releaseOwner;
       releaseOwner = null;

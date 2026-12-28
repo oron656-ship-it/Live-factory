@@ -407,6 +407,7 @@
       log.lastCompletedStep = "active_data_verified";
       await m.store.putRecovery(log);
       await m.staging.setStatus(restoreId, "completed");
+      keepMaintenance = true;
       return { restoreId: restoreId, status: "completed", protectionBackupId: protectionId };
     } catch (error) {
       if (protectionId) {

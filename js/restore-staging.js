@@ -21,7 +21,7 @@
 
   function withStageLock(key, task) {
     const coordinator = requireAccess();
-    return coordinator.withWriteLock("indexedDB:" + DB_NAME + ":" + key, task);
+    return coordinator.withOperationLock("indexedDB:" + DB_NAME + ":" + key, task);
   }
 
   function validateStoreName(storeName) {

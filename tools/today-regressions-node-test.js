@@ -45,9 +45,12 @@ assert(html.includes('id="eventsKeyboard"')&&html.includes('readonly inputmode="
 assert(html.includes("id:'eventsKeyboardLandscape'"),'events keyboard locked check missing');
 assert((html.match(/data-kb=/g)||[]).length>=40,'keyboard keys missing');
 assert(html.indexOf('id="eventsCreateBtn"')<html.indexOf('id="eventsKeyboard"'),'create event button must stay visible above keyboard');
-assert(html.includes('#eventsPanel:has(#eventsKeyboard.open){overflow:hidden}'),'events panel must not scroll while typing');
-assert(html.includes('#eventsKeyboard{margin-top:8px;display:none;gap:5px;direction:ltr}'),'events keyboard direction must be ltr (keys not reversed)');
+assert(html.includes('#eventsPanel:has(#eventsKeyboard.open){overflow:hidden;padding:8px 10px}'),'events panel must not scroll while typing');
+assert(html.includes('#eventsKeyboard{margin-top:8px;display:none;gap:10px;direction:ltr}'),'events keyboard direction must be ltr (keys not reversed)');
 
 // v136: whole keyboard fits, bottom row not cut
 assert(html.includes('grid-template-rows:repeat(5,minmax(0,1fr))'),'keyboard rows must shrink to fit panel');
 assert(html.includes('#app.rotated #eventsPanel:has(#eventsKeyboard.open)'),'rotated keyboard panel must use full visible height');
+
+// v137: keyboard keys spaced apart, easier to type
+assert(html.includes('#eventsKeyboard .kbRow{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}'),'keyboard keys must have 10px spacing');

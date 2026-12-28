@@ -180,7 +180,7 @@
       if (!node || node.id !== i || typeof node.t !== "string") fail("invalid node table");
       switch (node.t) {
         case "array":
-          if (!Number.isSafeInteger(node.length) || node.length < 0 || node.length > 10000000) fail("invalid array length");
+          if (!Number.isSafeInteger(node.length) || node.length < 0 || node.length > 1000000) fail("invalid array length");
           objects[i] = new Array(node.length);
           break;
         case "object": objects[i] = node.nullPrototype ? Object.create(null) : {}; break;

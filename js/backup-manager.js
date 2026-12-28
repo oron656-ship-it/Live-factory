@@ -28,6 +28,7 @@
     if (!coordinator.canBackupRestore()) {
       fail("גיבוי ושחזור זמינים רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
     }
+    if (global.__liveFactoryZipError) fail("הפעלת ספריית ZIP המקומית נכשלה: " + global.__liveFactoryZipError);
     if (!(global.zipjs || global.zip)) fail("ספריית ZIP המקומית לא נטענה.");
     return { coordinator: coordinator, snapshot: snapshot, serializer: serializer,
       archive: archive, integrity: integrity, store: store };

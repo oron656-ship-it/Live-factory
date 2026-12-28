@@ -232,7 +232,7 @@
       var m = modules();
       var record = await m.store.getBackup(id);
       if (!record || record.status !== "valid") throw new Error("הגיבוי המקומי אינו תקין.");
-      var verified = await m.manager.validateArchive(record.archive);
+      var verified = await m.manager.validateStoredBackup(record.archive);
       var counts = m.restore.validateSnapshot(verified.snapshot);
       var when = new Date(verified.manifest.createdAt).toLocaleString("he-IL");
       if (!global.confirm("הגיבוי אומת ונוצר בתאריך " + when +
@@ -246,47 +246,7 @@
     } finally { setBusy(false); }
   }
 
-  async function startupRecovery() {
-    var gate = el("div", "בודק אם נדרשת התאוששות של נתוני המפעל…");
-    gate.id = "lf-startup-recovery-gate";
-    gate.dir = "rtl";
-    gate.style.cssText = "position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.94);color:#fff;text-align:center;font:700 16px/1.7 system-ui";
-    document.body.appendChild(gate);
-    function releaseGate() {
-      if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
-    }
-    for (var attempt = 0; attempt < 60; attempt++) {
-      var coordinator = global.LiveFactoryWriteCoordinator;
-      if (coordinator && (coordinator.isEditor() || coordinator.canBackupRestore())) break;
-      await new Promise(function (resolve) { global.setTimeout(resolve, 100); });
-    }
-    var coordinator = global.LiveFactoryWriteCoordinator;
-    if (!coordinator || !coordinator.isEditor()) {
-      releaseGate();
-      return;
-    }
-    if (!coordinator.canBackupRestore()) {
-      // The approved fallback lease permits normal editing but disables backup and restore.
-      releaseGate();
-      return;
-    }
-    try {
-      var result = await global.LiveFactoryBackupRestore.recoverPending();
-      releaseGate();
-      if (result.recovered) {
-        global.alert("התאוששות אוטומטית הושלמה. המפעל הוחזר לגיבוי ההגנה.");
-        global.location.reload();
-      }
-    } catch (error) {
-      gate.textContent = "נדרשת התאוששות של נתוני המפעל. העריכה נשארת חסומה להגנה על הנתונים. " +
-        (error.message || error);
-      gate.style.background = "rgba(55,12,18,.97)";
-      if (coordinator && typeof coordinator.enterRecoveryMode === "function") {
-        coordinator.enterRecoveryMode("נדרשת התאוששות. יש לפתור את מצב השחזור לפני חידוש העריכה.");
-      }
-    }
-  }
+
 
   buildPanel();
-  startupRecovery();
 })(window);

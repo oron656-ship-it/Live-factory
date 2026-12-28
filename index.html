@@ -5909,6 +5909,10 @@ three/build/three.module.js:
   function finishRemoteMaintenance() {
     if (!remoteMaintenance) return;
     remoteMaintenance = false;
+    if (remoteMaintenanceTimer !== null) {
+      global.clearInterval(remoteMaintenanceTimer);
+      remoteMaintenanceTimer = null;
+    }
     showReadOnly("פעולת התחזוקה הסתיימה. רענן את הלשונית כדי לטעון את הנתונים המעודכנים.");
   }
 
@@ -6223,6 +6227,10 @@ three/build/three.module.js:
   global.addEventListener("pagehide", function () {
     disposed = true;
     stopMaintenanceHeartbeat();
+    if (remoteMaintenanceTimer !== null) {
+      global.clearInterval(remoteMaintenanceTimer);
+      remoteMaintenanceTimer = null;
+    }
     editor = false;
     if (releaseOwner) {
       var release = releaseOwner;

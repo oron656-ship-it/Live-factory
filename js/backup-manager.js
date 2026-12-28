@@ -194,6 +194,7 @@
       Math.random().toString(36).slice(2, 10);
     var type = options.type === "protection" ? "protection" : "regular";
     var buildingStored = false;
+    var backupValidated = false;
     try {
       var snapshot = await modules.snapshot.capture();
       var created = await makeArchive(snapshot, modules);
@@ -218,6 +219,7 @@
 
       await verifyArchive(created.blob, modules);
       var valid = await modules.store.markBackupValid(recordId, created.archiveDigest);
+      backupValidated = true;
       var warnings = [];
       if (type === "regular") {
         var regular = (await modules.store.listBackups()).filter(function (item) {
@@ -232,7 +234,7 @@
       }
       return { backup: valid, warnings: warnings };
     } catch (error) {
-      if (buildingStored) {
+      if (buildingStored && !backupValidated) {
         try { await modules.store.deleteBackup(recordId, { allowBuilding: true }); } catch (_) {}
       }
       throw error;

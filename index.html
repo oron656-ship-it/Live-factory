@@ -5800,7 +5800,7 @@ three/build/three.module.js:
 
   function showReadOnly(reason) {
     editor = false;
-    stopFallbackHeartbeat();
+    if (!recoveryLocked) stopFallbackHeartbeat();
     var app = document.getElementById("app");
     if (app) app.style.pointerEvents = "none";
     if (!overlay) {

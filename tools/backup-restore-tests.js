@@ -45,6 +45,12 @@
       var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }
       assert(rejected, "another app's LocalStorage key was accepted");
     });
+    test("rejects unknown lf-prefixed LocalStorage keys", function () {
+      var data = Object.assign({}, base, { localStorage: [["lf-foreign-app-setting", "raw-value"]] });
+      var rejected = false;
+      try { api.validateSnapshot(data); } catch (_) { rejected = true; }
+      assert(rejected, "unknown lf-prefixed key was accepted");
+    });
     test("rejects the transient editor lease key in a snapshot", function () {
       var data = Object.assign({}, base, { localStorage: [["live-factory:editor-lease:v1", "temporary"]] });
       var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }

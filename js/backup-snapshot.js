@@ -87,9 +87,12 @@
           reject(new Error("מסד ספריית הציוד קיים אך אינו מכיל Stores. הגיבוי נעצר כדי למנוע snapshot חלקי."));
           return;
         }
-        if (LIBRARY_STORES.some(function (name) { return names.indexOf(name) === -1; })) {
+        var missingStores = LIBRARY_STORES.filter(function (name) { return names.indexOf(name) === -1; });
+        var unexpectedStores = names.filter(function (name) { return LIBRARY_STORES.indexOf(name) === -1; });
+        if (missingStores.length || unexpectedStores.length) {
           db.close();
-          reject(new Error("מבנה ספריית הציוד אינו שלם; הגיבוי נעצר כדי למנוע גיבוי חלקי."));
+          reject(new Error("מבנה ספריית הציוד אינו תואם: חסרים [" + missingStores.join(", ") +
+            "], נוספים [" + unexpectedStores.join(", ") + "]. הגיבוי נעצר כדי למנוע השמטת נתונים."));
           return;
         }
 

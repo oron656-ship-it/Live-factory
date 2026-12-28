@@ -171,16 +171,26 @@
       if (!exported || !(exported.blob instanceof Blob) || !exported.filename) {
         throw new Error("מנוע הייצוא לא החזיר קובץ גיבוי מאומת.");
       }
-      var url = URL.createObjectURL(exported.blob);
-      var a = el("a");
-      a.href = url;
-      a.download = exported.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      global.setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-      setMessage("הקובץ הוכן. שמור אותו ביישום Files או במקום חיצוני לבחירתך.", false);
-    } catch (error) { setMessage("ייצוא נכשל: " + (error.message || error), true); }
+      var file = typeof File !== "undefined"
+        ? new File([exported.blob], exported.filename, { type: "application/zip" }) : null;
+      if (file && global.navigator.share && global.navigator.canShare &&
+          global.navigator.canShare({ files: [file] })) {
+        await global.navigator.share({ files: [file], title: "גיבוי LIVE-FACTORY" });
+      } else {
+        var url = URL.createObjectURL(exported.blob);
+        var a = el("a");
+        a.href = url;
+        a.download = exported.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        global.setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      }
+      setMessage("הקובץ הועבר לשיתוף או להורדה. בחר שמירה ב-Files או יעד חיצוני לבחירתך.", false);
+    } catch (error) {
+      if (error && error.name === "AbortError") setMessage("ייצוא הקובץ בוטל.", false);
+      else setMessage("ייצוא נכשל: " + (error.message || error), true);
+    }
     finally { setBusy(false); }
   }
 

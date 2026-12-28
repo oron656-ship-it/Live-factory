@@ -14,6 +14,12 @@
   var AUTO_MIN_GAP_MS = 10 * 60 * 1000;
   var AUTO_IDLE_MS = 60 * 1000;
   var lastInteractionAt = Date.now() - AUTO_IDLE_MS;
+  var megaStatus = null;
+  var megaEmail = null;
+  var megaPassword = null;
+  var megaCode = null;
+  var megaConnectRow = null;
+  var megaConnectedRow = null;
 
   function el(tag, text, className) {
     var node = document.createElement(tag);
@@ -188,7 +194,8 @@
       "#lf-backup-panel .lf-backup-card{border:1px solid #40596f;border-radius:12px;padding:10px;margin:8px 0}" +
       "#lf-backup-panel .lf-backup-meta{color:#b6c8d8;font-size:12px;white-space:pre-wrap}" +
       "#lf-backup-panel .lf-backup-message{min-height:24px;margin:8px 0;font-weight:700}" +
-      "#lf-backup-panel input{max-width:100%;color:#fff}#lf-backup-panel .lf-warning{color:#ffd28a}";
+      "#lf-backup-panel input{max-width:100%;color:#fff}#lf-backup-panel .lf-warning{color:#ffd28a}" +
+      "#lf-backup-panel input[type=email],#lf-backup-panel input[type=password],#lf-backup-panel input[type=text]{background:#0b1622;border:1px solid #6c8ba5;border-radius:10px;padding:10px;direction:ltr;text-align:left}";
     document.head.appendChild(style);
 
     var trigger = button("גיבוי ושחזור", openPanel, "lf-backup-trigger");
@@ -213,6 +220,28 @@
     actions.appendChild(button("בדיקת מערכת", runDiagnostics));
     actions.appendChild(button("רענן רשימה", refresh));
     panel.appendChild(actions);
+
+    panel.appendChild(el("h3", "גיבוי אוטומטי ל-MEGA"));
+    megaStatus = el("div", "", "lf-warning");
+    panel.appendChild(megaStatus);
+    megaConnectRow = el("div", undefined, "lf-backup-row");
+    megaEmail = el("input"); megaEmail.type = "email"; megaEmail.placeholder = "דוא\"ל MEGA";
+    megaEmail.autocomplete = "username";
+    megaPassword = el("input"); megaPassword.type = "password"; megaPassword.placeholder = "סיסמת MEGA";
+    megaPassword.autocomplete = "current-password";
+    megaCode = el("input"); megaCode.type = "text"; megaCode.placeholder = "קוד אימות (אם יש)";
+    megaCode.autocomplete = "one-time-code"; megaCode.inputMode = "numeric";
+    megaConnectRow.appendChild(megaEmail);
+    megaConnectRow.appendChild(megaPassword);
+    megaConnectRow.appendChild(megaCode);
+    megaConnectRow.appendChild(button("חבר MEGA", connectMega));
+    panel.appendChild(megaConnectRow);
+    panel.appendChild(el("div", "הסיסמה לא נשמרת. נשמר במכשיר רק החיבור, והגיבוי האוטומטי יעלה לתיקיית \"מפעל חי\" ב-MEGA. נשמרים שם 3 גיבויים אחרונים.", "lf-backup-meta"));
+    megaConnectedRow = el("div", undefined, "lf-backup-row");
+    megaConnectedRow.appendChild(button("העלה גיבוי אחרון ל-MEGA עכשיו", uploadNewestMegaManual));
+    megaConnectedRow.appendChild(button("נתק MEGA", disconnectMega));
+    panel.appendChild(megaConnectedRow);
+    refreshMegaStatus();
 
     var fileRow = el("div", undefined, "lf-backup-row");
     var fileLabel = el("label", "בחר קובץ ‎.simlab לשחזור");
@@ -273,14 +302,102 @@
     });
   }
 
+  function mega() { return global.LiveFactoryMegaBackup || null; }
+
+  function refreshMegaStatus() {
+    if (!megaStatus) return;
+    var m = mega();
+    var connected = !!(m && m.isConnected());
+    if (megaConnectRow) megaConnectRow.style.display = connected ? "none" : "";
+    if (megaConnectedRow) megaConnectedRow.style.display = connected ? "" : "none";
+    if (!connected) {
+      megaStatus.textContent = "MEGA לא מחובר. חבר פעם אחת כדי שהגיבוי האוטומטי יישמר גם בענן.";
+      return;
+    }
+    var last = m.lastUpload();
+    megaStatus.textContent = last && last.uploadedAt
+      ? "MEGA מחובר. גיבוי אחרון בענן: " + new Date(last.uploadedAt).toLocaleString("he-IL") + "."
+      : "MEGA מחובר. הגיבוי הבא יעלה אוטומטית לענן.";
+  }
+
+  async function maybeUploadToMega(record) {
+    var mg = mega();
+    if (!mg || !mg.isConnected() || !record || !record.id) return null;
+    var last = mg.lastUpload();
+    if (last && last.backupId === record.id) return last;
+    var exported = await modules().manager.exportBackup(record.id);
+    var state = await mg.uploadBackup(exported.blob, record.id);
+    refreshMegaStatus();
+    return state;
+  }
+
+  async function newestValidBackup() {
+    var records = (await modules().store.listBackups()).filter(function (item) {
+      return item.type === "regular" && item.status === "valid";
+    }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    return records[0] || null;
+  }
+
+  async function connectMega() {
+    if (busy) return;
+    var mg = mega();
+    if (!mg) { setMessage("מודול MEGA לא נטען.", true); return; }
+    setBusy(true, "מתחבר ל-MEGA…");
+    try {
+      await mg.connect(megaEmail.value, megaPassword.value, megaCode.value);
+      megaPassword.value = "";
+      megaCode.value = "";
+      refreshMegaStatus();
+      setMessage("MEGA מחובר. מעלה את הגיבוי האחרון לענן…", false);
+      var newest = await newestValidBackup();
+      if (!newest) {
+        var created = await modules().manager.createBackup({ type: "regular" });
+        newest = created.backup;
+      }
+      await maybeUploadToMega(newest);
+      await refresh();
+      setMessage("MEGA מחובר והגיבוי נשמר בענן בתיקיית \"מפעל חי\". מעכשיו הגיבוי האוטומטי עולה גם ל-MEGA.", false);
+    } catch (error) {
+      megaPassword.value = "";
+      setMessage("חיבור MEGA נכשל: " + (error.message || error), true);
+    } finally { setBusy(false); refreshMegaStatus(); }
+  }
+
+  async function disconnectMega() {
+    if (busy) return;
+    var mg = mega();
+    if (mg) await mg.disconnect();
+    refreshMegaStatus();
+    setMessage("MEGA נותק. הגיבויים המקומיים נשארים במכשיר.", false);
+  }
+
+  async function uploadNewestMegaManual() {
+    if (busy) return;
+    setBusy(true, "מעלה גיבוי אחרון ל-MEGA…");
+    try {
+      var newest = await newestValidBackup();
+      if (!newest) throw new Error("עדיין אין גיבוי מקומי להעלאה.");
+      await maybeUploadToMega(newest);
+      setMessage("הגיבוי האחרון נשמר ב-MEGA.", false);
+    } catch (error) {
+      setMessage("העלאה ל-MEGA נכשלה: " + (error.message || error), true);
+    } finally { setBusy(false); refreshMegaStatus(); }
+  }
+
   async function createBackup() {
     if (busy) return;
     setBusy(true, "יוצר ומאמת גיבוי מלא…");
     try {
       var m = modules();
       var result = await m.manager.createBackup({ type: "regular" });
+      var megaNote = "";
+      try {
+        if (await maybeUploadToMega(result.backup)) megaNote = " נשמר גם ב-MEGA.";
+      } catch (megaError) {
+        megaNote = " ההעלאה ל-MEGA נכשלה ותתבצע שוב אוטומטית.";
+      }
       await refresh();
-      setMessage("הגיבוי נשמר ואומת בהצלחה." +
+      setMessage("הגיבוי נשמר ואומת בהצלחה." + megaNote +
         (result.warnings && result.warnings.length ? " " + result.warnings.join(" ") : ""), false);
     } catch (error) {
       setMessage("יצירת הגיבוי נכשלה: " + (error.message || error), true);
@@ -414,16 +531,23 @@
         return String(b.createdAt).localeCompare(String(a.createdAt));
       });
       var newest = records[0] || null;
-      if (newest && Date.now() - Date.parse(newest.createdAt) < AUTO_MIN_GAP_MS) return;
+      if (newest && Date.now() - Date.parse(newest.createdAt) < AUTO_MIN_GAP_MS) {
+        await maybeUploadToMega(newest).catch(function () {});
+        return;
+      }
       var snapshot = await m.snapshot.capture();
       var fingerprint = await m.manager.fingerprintSnapshot(snapshot);
       if (newest && newest.fingerprint && newest.fingerprint === fingerprint) {
+        await maybeUploadToMega(newest).catch(function () {});
         setAutoStatus("גיבוי אוטומטי: פעיל. אין שינוי מאז הגיבוי האחרון.");
         return;
       }
-      await m.manager.createBackup({ type: "regular", source: "auto" });
+      var createdAuto = await m.manager.createBackup({ type: "regular", source: "auto" });
+      var megaOk = false;
+      try { megaOk = !!(await maybeUploadToMega(createdAuto.backup)); } catch (_) {}
       setAutoStatus("גיבוי אוטומטי: נשמר ואומת ב־" +
-        new Date().toLocaleTimeString("he-IL") + ". נשמרים 3 גיבויים.");
+        new Date().toLocaleTimeString("he-IL") + ". נשמרים 3 גיבויים." +
+        (megaOk ? " נשמר גם ב-MEGA." : ""));
       if (panel && panel.classList.contains("open")) {
         refresh().catch(function () {});
       }

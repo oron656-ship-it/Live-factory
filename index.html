@@ -5712,6 +5712,7 @@ three/build/three.module.js:
   var OWNER_LOCK = "live-factory:editor-owner:v1";
   var WRITE_LOCK = "live-factory:data-mutation:v1";
   var FALLBACK_KEY = "live-factory:editor-lease:v1";
+  var MAINTENANCE_KEY = "live-factory:maintenance:v1";
   var LEASE_TTL = 8000;
   var HEARTBEAT_MS = 2500;
   var CLAIM_SETTLE_MS = 350;
@@ -5734,11 +5735,16 @@ three/build/three.module.js:
   var maintenanceOverlay = null;
   var maintenanceApp = null;
   var maintenancePreviousPointerEvents = "";
+  var maintenanceHeartbeatTimer = null;
+  var remoteMaintenanceTimer = null;
+  var remoteMaintenance = false;
 
   function beginMaintenance() {
     if (maintenance) return Promise.resolve(maintenanceRelease);
     if (!canBackupRestore()) return Promise.reject(new Error("פעולת שחזור דורשת לשונית עריכה פעילה ו-Web Locks."));
     maintenance = true;
+    announceMaintenance(true);
+    startMaintenanceHeartbeat();
     maintenanceApp = document.getElementById("app");
     maintenancePreviousPointerEvents = maintenanceApp ? maintenanceApp.style.pointerEvents : "";
     if (maintenanceApp) maintenanceApp.style.pointerEvents = "none";
@@ -5753,6 +5759,8 @@ three/build/three.module.js:
       if (released) return;
       released = true;
       maintenance = false;
+      stopMaintenanceHeartbeat();
+      announceMaintenance(false);
       if (maintenanceApp) maintenanceApp.style.pointerEvents = maintenancePreviousPointerEvents;
       if (maintenanceOverlay && maintenanceOverlay.parentNode) maintenanceOverlay.parentNode.removeChild(maintenanceOverlay);
       maintenanceOverlay = null;
@@ -5808,8 +5816,10 @@ three/build/three.module.js:
       overlay.id = "lf-readonly-overlay";
       overlay.dir = "rtl";
       overlay.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.88);color:#fff;text-align:center;font:700 17px/1.6 system-ui;pointer-events:auto";
-      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לקריאה בלבד</div><div id="lf-readonly-reason">לשונית אחרת מחזיקה בהרשאת העריכה.</div></div>';
+      overlay.innerHTML = '<div style="max-width:440px;background:#172535;border:1px solid #66809a;border-radius:16px;padding:24px"><div style="font-size:24px;margin-bottom:12px">המפעל פתוח לקריאה בלבד</div><div id="lf-readonly-reason">לשונית אחרת מחזיקה בהרשאת העריכה.</div><button id="lf-readonly-reload" type="button" style="margin-top:18px;min-height:42px;padding:8px 16px;border:1px solid #8aa2b8;border-radius:9px;background:#29445c;color:#fff;font:700 15px system-ui">רענן את הלשונית</button></div>';
       document.body.appendChild(overlay);
+      var reloadButton = document.getElementById("lf-readonly-reload");
+      if (reloadButton) reloadButton.addEventListener("click", function () { global.location.reload(); });
     }
     var reasonEl = document.getElementById("lf-readonly-reason");
     if (reasonEl && reason) reasonEl.textContent = reason;
@@ -5842,6 +5852,64 @@ three/build/three.module.js:
     if (channel) {
       try { channel.postMessage(message); } catch (_) {}
     }
+  }
+
+  function readMaintenanceState() {
+    try {
+      var raw = localStorage.getItem(MAINTENANCE_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      if (!value || typeof value.owner !== "string" || !isFinite(value.expiresAt)) return null;
+      return value;
+    } catch (_) { return null; }
+  }
+
+  function announceMaintenance(active) {
+    var message = {
+      type: active ? "maintenance-start" : "maintenance-end",
+      owner: tabId,
+      active: !!active,
+      at: Date.now(),
+      expiresAt: active ? Date.now() + LEASE_TTL : 0
+    };
+    try { localStorage.setItem(MAINTENANCE_KEY, JSON.stringify(message)); } catch (_) {}
+    announce(message);
+  }
+
+  function stopMaintenanceHeartbeat() {
+    if (maintenanceHeartbeatTimer !== null) {
+      global.clearInterval(maintenanceHeartbeatTimer);
+      maintenanceHeartbeatTimer = null;
+    }
+  }
+
+  function startMaintenanceHeartbeat() {
+    stopMaintenanceHeartbeat();
+    maintenanceHeartbeatTimer = global.setInterval(function () {
+      if (maintenance) announceMaintenance(true);
+      else stopMaintenanceHeartbeat();
+    }, HEARTBEAT_MS);
+  }
+
+  function enterRemoteMaintenance(message) {
+    remoteMaintenance = true;
+    showReadOnly(message || "המפעל נמצא בפעולת שחזור בלשונית אחרת. ההצגה נעצרה כדי למנוע קריאה של נתונים באמצע שינוי.");
+    if (remoteMaintenanceTimer === null) {
+      remoteMaintenanceTimer = global.setInterval(function () {
+        if (!remoteMaintenance) return;
+        var state = readMaintenanceState();
+        if (!state || !state.active || !leaseIsLive(state)) {
+          remoteMaintenance = false;
+          showReadOnly("פעולת התחזוקה הסתיימה או הופסקה. רענן את הלשונית כדי לבדוק התאוששות ולטעון נתונים עקביים.");
+        }
+      }, HEARTBEAT_MS);
+    }
+  }
+
+  function finishRemoteMaintenance() {
+    if (!remoteMaintenance) return;
+    remoteMaintenance = false;
+    showReadOnly("פעולת התחזוקה הסתיימה. רענן את הלשונית כדי לטעון את הנתונים המעודכנים.");
   }
 
   function becomeFallbackReadOnly(message) {
@@ -5946,6 +6014,15 @@ three/build/three.module.js:
   }
 
   function onStorage(event) {
+    if (event.key === MAINTENANCE_KEY) {
+      var state = readMaintenanceState();
+      if (state && state.active && state.owner !== tabId && leaseIsLive(state)) {
+        enterRemoteMaintenance("המפעל נמצא בפעולת שחזור בלשונית אחרת. אין להשתמש בנתונים עד לסיום הפעולה.");
+      } else if (remoteMaintenance) {
+        finishRemoteMaintenance();
+      }
+      return;
+    }
     if (supported || event.key !== FALLBACK_KEY || !editor) return;
     var lease = readLease();
     if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
@@ -5954,8 +6031,17 @@ three/build/three.module.js:
   }
 
   function onBroadcast(event) {
-    if (supported || !editor || !event || !event.data) return;
+    if (!event || !event.data) return;
     var data = event.data;
+    if (data.type === "maintenance-start" && data.owner !== tabId) {
+      enterRemoteMaintenance("המפעל נמצא בפעולת שחזור בלשונית אחרת. אין להשתמש בנתונים עד לסיום הפעולה.");
+      return;
+    }
+    if (data.type === "maintenance-end" && data.owner !== tabId) {
+      finishRemoteMaintenance();
+      return;
+    }
+    if (supported || !editor) return;
     if ((data.type === "claim" || data.type === "heartbeat") && data.owner !== tabId) {
       var lease = readLease();
       if (lease && lease.owner !== tabId && leaseIsLive(lease)) {
@@ -6084,7 +6170,13 @@ three/build/three.module.js:
   }
 
   function enterRecoveryMode(reason) {
+    var wasEditor = editor;
     recoveryLocked = true;
+    if (wasEditor) {
+      maintenance = true;
+      announceMaintenance(true);
+      startMaintenanceHeartbeat();
+    }
     editor = false;
     if (supported) stopFallbackHeartbeat();
     else if (fallbackTimer === null) startFallbackHeartbeat();
@@ -6130,6 +6222,7 @@ three/build/three.module.js:
   startFallbackWatcher();
   global.addEventListener("pagehide", function () {
     disposed = true;
+    stopMaintenanceHeartbeat();
     editor = false;
     if (releaseOwner) {
       var release = releaseOwner;

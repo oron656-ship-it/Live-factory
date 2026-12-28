@@ -83,12 +83,12 @@
         var result = {};
         var transaction;
         var settled = false;
-        function finish(error) {
+        function finish(error, value) {
           if (settled) return;
           settled = true;
           try { db.close(); } catch (_) {}
           if (error) reject(error);
-          else resolve(result);
+          else resolve(value === undefined ? result : value);
         }
         try { transaction = db.transaction(LIBRARY_STORES, "readonly"); }
         catch (error) { finish(error); return; }

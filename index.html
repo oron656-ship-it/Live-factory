@@ -716,6 +716,17 @@
   #app.rotated #worldPanel>:nth-child(11){grid-column:2;grid-row:4}
   #app.rotated #worldPanel>:nth-child(12){grid-column:2;grid-row:5}
   #app.rotated #worldPanel>:nth-child(14){grid-column:2;grid-row:6/9;margin-top:0}
+  /* v128: open top toolbar was clipped in rotated mode (settings/free
+     cut off): total button width exceeded the visible rotated width and
+     overflow:hidden hid the end. Fit one row, full labels, same design:
+     hide only the long brand subtitle in rotated mode, tighter gaps. */
+  #app.rotated #toolbar{flex-wrap:nowrap;gap:3px;padding:5px 6px;overflow:visible}
+  #app.rotated #toolbar .brand{font-size:13px;flex:0 0 auto}
+  #app.rotated #toolbar .brand small{display:none!important}
+  #app.rotated #toolbarToggle{padding:0 8px;font-size:13px}
+  #app.rotated #toolbar .seg{gap:2px;padding:2px;flex:0 0 auto}
+  #app.rotated #toolbar .navBtns{gap:3px;flex:0 0 auto}
+  #app.rotated #toolbar .seg button,#app.rotated #toolbar .navBtn{flex:0 0 auto;padding:0 6px;font-size:12.5px;white-space:nowrap}
   #libraryScreen .libHead{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:760px;margin:0 auto 12px}
   #libraryScreen h2{margin:0;font-size:22px}
   #libraryScreen .libSub{max-width:760px;margin:0 auto 12px;color:#a9c6de;font-size:14px;line-height:1.5}
@@ -737,7 +748,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-127">
+<meta name="live-factory-version" content="2026-12-29-pwa-128">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -877,7 +888,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 127</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 128</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -8074,6 +8085,16 @@ var LOCKED_SETTINGS=[
      if(joyId===null&&joyTouchId===null)joyReset();
      return joyVec.x===0&&joyVec.y===0;}},
   {id:'menu',he:'תפריט מכווץ ☰',ok:function(){return !!$('toolbarToggle')&&!!$('toolbar');}},
+  {id:'toolbarFit',he:'תפריט עליון גלוי במלואו',ok:function(){
+     var tb=$('toolbar');if(!tb)return false;
+     if(tb.classList.contains('collapsed'))return true;
+     var tr=tb.getBoundingClientRect();
+     if(tr.left<-1||tr.top<-1||tr.right>window.innerWidth+1||tr.bottom>window.innerHeight+1)return false;
+     return Array.prototype.every.call(tb.querySelectorAll('button'),function(b){
+       var r=b.getBoundingClientRect();
+       return r.width>0&&r.left>=tr.left-1&&r.right<=tr.right+1&&r.top>=tr.top-1&&r.bottom<=tr.bottom+1;
+     });
+   }},
   {id:'noGray',he:'אין אפור במסך',ok:function(){
      /* scene must cover the whole screen, no gray strip at any edge.
         If it does not, fix directly: re-sync rotation + resize, recheck. */
@@ -8114,6 +8135,7 @@ $('toolbarToggle').addEventListener('click',function(){
   var tb=$('toolbar'),open=tb.classList.toggle('collapsed')===false;
   this.setAttribute('aria-expanded',open?'true':'false');
   this.textContent=open?'✕ סגור':'☰ תפריט';
+  if(open)setTimeout(checkLockedSettings,60);
 });
 
 /* ---------- palette / menu wiring (menu touches never reach the scene) ---------- */

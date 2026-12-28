@@ -152,7 +152,7 @@
       ? options.maxBinaryBytes : 512 * 1024 * 1024;
     (binaryEntries || []).forEach(function (entry) {
       if (!entry || typeof entry.path !== "string" ||
-          !/^blobs\\/[0-9]{8}\\.bin$/.test(entry.path) ||
+          !/^blobs\/[0-9]{8}\.bin$/.test(entry.path) ||
           !(entry.blob instanceof Blob) || entries.has(entry.path)) {
         fail("invalid or duplicate binary entry");
       }

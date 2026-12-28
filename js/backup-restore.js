@@ -27,6 +27,11 @@
   }
   function makeError(message) { return new Error(message); }
 
+  function isFactoryLocalStorageKey(key) {
+    return typeof key === "string" &&
+      (key.indexOf("live-factory-") === 0 || key === "lf-unlock-v79");
+  }
+
   function validateSnapshot(data) {
     if (!data || !Array.isArray(data.localStorage) || !Array.isArray(data.storeNames) ||
         !data.stores || data.storeNames.length !== STORES.length ||
@@ -37,7 +42,7 @@
     data.localStorage.forEach(function (entry) {
       if (!Array.isArray(entry) || entry.length !== 2 ||
           typeof entry[0] !== "string" || typeof entry[1] !== "string" ||
-          lsKeys.has(entry[0]) ||
+          !isFactoryLocalStorageKey(entry[0]) || lsKeys.has(entry[0]) ||
           entry[0] === "live-factory:editor-lease:v1" ||
           entry[0] === "live-factory:maintenance:v1") {
         fail("רשומת LocalStorage חסרה, כפולה או אינה שייכת לנתוני Live Factory.");
@@ -238,9 +243,7 @@
     var remove = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      var isUserDataKey = key && key !== "live-factory:editor-lease:v1" &&
-        key !== "live-factory:maintenance:v1";
-      if (isUserDataKey && !targetKeys.has(key)) remove.push(key);
+      if (isFactoryLocalStorageKey(key) && !targetKeys.has(key)) remove.push(key);
     }
     remove.forEach(function (key) { localStorage.removeItem(key); });
     entries.forEach(function (entry) { localStorage.setItem(entry[0], entry[1]); });
@@ -292,9 +295,7 @@
     });
     for (var j = 0; j < localStorage.length; j++) {
       var key = localStorage.key(j);
-      var isUserDataKey = key && key !== "live-factory:editor-lease:v1" &&
-        key !== "live-factory:maintenance:v1";
-      if (isUserDataKey && !expected.has(key)) {
+      if (isFactoryLocalStorageKey(key) && !expected.has(key)) {
         fail("נמצא מפתח LocalStorage שלא נכלל בגיבוי: " + key + ".");
       }
     }

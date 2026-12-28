@@ -232,7 +232,8 @@
       var m = modules();
       var record = await m.store.getBackup(id);
       if (!record || record.status !== "valid") throw new Error("הגיבוי המקומי אינו תקין.");
-      var verified = await m.manager.validateStoredBackup(record.archive);
+      var exported = await m.manager.exportBackup(id);
+      var verified = await m.manager.validateStoredBackup(exported.blob);
       var counts = m.restore.validateSnapshot(verified.snapshot);
       var when = new Date(verified.manifest.createdAt).toLocaleString("he-IL");
       if (!global.confirm("הגיבוי אומת ונוצר בתאריך " + when +

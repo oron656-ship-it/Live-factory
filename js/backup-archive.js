@@ -5,7 +5,7 @@
     maxEntries: 100000,
     maxEntryBytes: 512 * 1024 * 1024,
     maxTotalBytes: 512 * 1024 * 1024,
-    maxCompressionRatio: 1000
+    maxCompressionRatio: 1100
   });
 
   function fail(message) {

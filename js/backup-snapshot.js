@@ -4,7 +4,8 @@
   var LIBRARY_DB = "live-factory-equipment-library";
   var LIBRARY_STORES = ["equipment", "versions", "blobs", "sources", "licenses", "meta"];
   var FALLBACK_LEASE_KEY = "live-factory:editor-lease:v1";
-  var PREFIXES = ["live-factory-", "lf-"];
+  var MAX_RECORDS = 200000;
+  var MAX_BINARY_BYTES = 512 * 1024 * 1024;
 
   function fail(message) {
     throw new Error("Backup snapshot: " + message);
@@ -22,9 +23,10 @@
     var entries = [];
     for (var i = 0; i < localStorage.length; i++) {
       var key = localStorage.key(i);
-      if (!key || key === FALLBACK_LEASE_KEY) continue;
-      if (!PREFIXES.some(function (prefix) { return key.indexOf(prefix) === 0; })) continue;
-      entries.push([key, localStorage.getItem(key)]);
+      if (key === null || key === FALLBACK_LEASE_KEY) continue;
+      var value = localStorage.getItem(key);
+      if (value === null) fail("LocalStorage changed during snapshot.");
+      entries.push([key, value]);
     }
     entries.sort(function (a, b) { return a[0].localeCompare(b[0]); });
     return entries;
@@ -45,17 +47,32 @@
         return;
       }
       var request;
+      var settledOpen = false;
+      function finishOpen(error, db) {
+        if (settledOpen) {
+          if (db) { try { db.close(); } catch (_) {} }
+          return;
+        }
+        settledOpen = true;
+        if (error) reject(error);
+        else openReadTransaction(db);
+      }
       try { request = global.indexedDB.open(LIBRARY_DB); }
-      catch (error) { reject(error); return; }
-      request.onerror = function () { reject(request.error || new Error("פתיחת ספריית הציוד נכשלה.")); };
-      request.onblocked = function () { reject(new Error("מסד ספריית הציוד חסום על ידי חלון אחר.")); };
-      request.onsuccess = function () {
+      catch (error) { finishOpen(error); return; }
+      request.onupgradeneeded = function () {
+        try { request.transaction.abort(); } catch (_) {}
+        finishOpen(new Error("ספריית הציוד אינה קיימת עדיין. לא נוצר DB חדש ולא שונתה הסכמה."));
+      };
+      request.onerror = function () { finishOpen(request.error || new Error("פתיחת ספריית הציוד נכשלה.")); };
+      request.onblocked = function () { finishOpen(new Error("מסד ספריית הציוד חסום על ידי חלון אחר.")); };
+      request.onsuccess = function () { finishOpen(null, request.result); };
+      function openReadTransaction(db) {
         var db = request.result;
         db.onversionchange = function () { db.close(); };
         var names = Array.from(db.objectStoreNames);
         if (!names.length) {
           db.close();
-          resolve(Object.fromEntries(LIBRARY_STORES.map(function (name) { return [name, []]; })));
+          reject(new Error("מסד ספריית הציוד קיים אך אינו מכיל Stores. הגיבוי נעצר כדי למנוע snapshot חלקי."));
           return;
         }
         if (LIBRARY_STORES.some(function (name) { return names.indexOf(name) === -1; })) {
@@ -108,15 +125,53 @@
     };
   }
 
+  function measureBinary(value, state, depth) {
+    if (depth > 256 || value === null || value === undefined) return;
+    if (typeof value !== "object" || state.seen.has(value)) return;
+    state.seen.add(value);
+    if (typeof Blob !== "undefined" && value instanceof Blob) {
+      state.bytes += value.size;
+    } else if (value instanceof ArrayBuffer) {
+      state.bytes += value.byteLength;
+    } else if (ArrayBuffer.isView(value)) {
+      state.bytes += value.byteLength;
+      return;
+    } else if (value instanceof Map) {
+      value.forEach(function (v, k) {
+        measureBinary(k, state, depth + 1);
+        measureBinary(v, state, depth + 1);
+      });
+    } else if (value instanceof Set) {
+      value.forEach(function (v) { measureBinary(v, state, depth + 1); });
+    } else {
+      Object.keys(value).forEach(function (key) {
+        measureBinary(value[key], state, depth + 1);
+      });
+    }
+    if (state.bytes > MAX_BINARY_BYTES) fail("הנתונים הבינאריים חורגים ממגבלת 512MB.");
+  }
+
   async function capture() {
     var coordinator = requireCoordinator();
     await coordinator.flushWrites();
     coordinator.assertNoWriteErrors();
-    return coordinator.withWriteLock("backup:snapshot", async function () {
+    return coordinator.withOperationLock("backup:snapshot", async function () {
       coordinator.assertNoWriteErrors();
       var snapshot = await captureOnce();
       if (!snapshot) snapshot = await captureOnce();
       if (!snapshot) fail("נתוני LocalStorage השתנו במהלך הצילום גם לאחר ניסיון חוזר אחד.");
+      var state = { seen: new Set(), bytes: 0, records: 0 };
+      Object.keys(snapshot.stores).forEach(function (name) {
+        state.records += snapshot.stores[name].length;
+      });
+      if (state.records > MAX_RECORDS) fail("מספר הרשומות חורג ממגבלת 200,000.");
+      measureBinary(snapshot, state, 0);
+      snapshot.recordCounts = Object.keys(snapshot.stores).reduce(function (counts, name) {
+        counts[name] = snapshot.stores[name].length;
+        return counts;
+      }, {});
+      snapshot.localStorageCount = snapshot.localStorage.length;
+      snapshot.binaryBytes = state.bytes;
       return snapshot;
     });
   }

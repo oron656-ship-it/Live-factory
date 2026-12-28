@@ -719,7 +719,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-120">
+<meta name="live-factory-version" content="2026-12-28-pwa-121">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -859,7 +859,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 119</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 121</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -871,6 +871,7 @@
     <button id="backBtn" class="navBtn" type="button" title="חזרה צעד אחד אחורה בהיסטוריית הפעולות" aria-label="חזרה צעד אחד אחורה בהיסטוריית הפעולות">↩ חזרה</button>
     <button id="undoBtn" class="navBtn" type="button" disabled title="ביטול הפעולה האחרונה" aria-label="ביטול הפעולה האחרונה">↶ בטל</button>
     <button id="redoBtn" class="navBtn" type="button" disabled title="שחזור פעולה שבוטלה" aria-label="שחזור פעולה שבוטלה">↷ שחזר</button>
+    <button id="settingsBtn" class="navBtn" type="button" aria-label="פתיחת הגדרות">⚙ הגדרות</button>
   </div>
   <span id="saveState" aria-live="polite">נטען</span>
 </header>
@@ -892,8 +893,8 @@
   <div class="cap">ראשית 0,0</div>
 </div>
 
-<section id="worldPanel" class="panel" aria-label="הגדרות עולם ויחידות">
-  <h2>עולם ויחידות <button id="worldClose" type="button" aria-label="סגירת הגדרות עולם">✕</button></h2>
+<section id="worldPanel" class="panel" aria-label="הגדרות">
+  <h2>הגדרות <button id="worldClose" type="button" aria-label="סגירת הגדרות">✕</button></h2>
   <div class="lbl">יחידת מידה</div>
   <div class="seg" role="group" aria-label="יחידת מידה">
     <button type="button" data-unit="m" class="on">מטר מ׳</button>
@@ -905,7 +906,13 @@
     <button class="tog" id="snapTog" type="button" aria-pressed="false">הצמדה לרשת<br>0.5 מ׳ · כבוי</button>
     <button class="tog" id="axesTog" type="button" aria-pressed="false">צירי רצפה<br>עדינים · כבוי</button>
   </div>
-  <div class="lbl">סידור האולם — העברה בין מכשירים</div>
+  <div class="lbl">גיבוי אוטומטי</div>
+  <div class="togRow">
+    <button class="tog" id="autoBackupTog" type="button" aria-pressed="true">גיבוי אוטומטי<br>פעיל</button>
+    <button class="tog" id="backupOpenBtn" type="button">גיבוי ושחזור<br>פתיחה</button>
+  </div>
+  <div style="font-size:11px;color:#33586f;margin-top:4px">רק אם השתנה משהו ולא באמצע שחזור</div>
+  <div class="lbl">ייבוא וייצוא סידור</div>
   <div class="togRow">
     <button class="tog ioBtn" id="exportBtn" type="button">⬇ ייצוא סידור<br>לקובץ</button>
     <button class="tog ioBtn" id="importBtn" type="button">⬆ ייבוא סידור<br>מקובץ</button>
@@ -7745,7 +7752,7 @@ function applyState(st){
     $('paletteBtn').classList.toggle('on',st.paletteOpen);
     armedTool=st.armedTool;syncArmedButtons();
     $('worldPanel').classList.toggle('open',!!st.worldOpen);
-    $('worldBtn').classList.toggle('on',!!st.worldOpen);
+    $('worldBtn').classList.toggle('on',!!st.worldOpen);$('settingsBtn').classList.toggle('on',!!st.worldOpen);
     syncWorldPanel();   /* unit buttons, snap/axes toggles, floor axes */
     if(sel&&st.selPosText)$('selPos').textContent=st.selPosText;
     if(sel&&st.selDimsText)$('selDims').textContent=st.selDimsText;
@@ -8346,17 +8353,36 @@ function syncWorldPanel(){
     'אולם: '+fmtLen(HALL.w)+' × '+fmtLen(HALL.d)+' · גובה '+fmtLen(HALL.h)+'<br>'+
     'רשת רצפה כל '+fmtLen(WORLD.grid.step)+' · הצבה '+(snapOn?'מוצמדת':'חופשית');
 }
-$('worldBtn').addEventListener('click',function(){
+function toggleSettings(){
   var open=$('worldPanel').classList.toggle('open');
   $('worldBtn').classList.toggle('on',open);
-  if(open)syncWorldPanel();
-  commitHistory(open?'פתיחת הגדרות עולם':'סגירת הגדרות עולם');
-});
+  $('settingsBtn').classList.toggle('on',open);
+  if(open){syncWorldPanel();syncAutoBackupTog();}
+  commitHistory(open?'פתיחת הגדרות':'סגירת הגדרות');
+}
+$('worldBtn').addEventListener('click',toggleSettings);
+$('settingsBtn').addEventListener('click',toggleSettings);
 $('worldClose').addEventListener('click',function(){
   if(!$('worldPanel').classList.contains('open'))return;
-  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');
-  commitHistory('סגירת הגדרות עולם');
+  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');$('settingsBtn').classList.remove('on');
+  commitHistory('סגירת הגדרות');
 });
+var AUTO_BACKUP_KEY='live-factory-auto-backup';
+function autoBackupOn(){try{return localStorage.getItem(AUTO_BACKUP_KEY)!=='off';}catch(e){return true;}}
+function syncAutoBackupTog(){var on=autoBackupOn(),b=$('autoBackupTog');if(!b)return;b.innerHTML='גיבוי אוטומטי<br>'+(on?'פעיל':'כבוי');b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',on);}
+$('autoBackupTog').addEventListener('click',function(){
+  var on=!autoBackupOn();
+  try{localStorage.setItem(AUTO_BACKUP_KEY,on?'on':'off');}catch(e){}
+  syncAutoBackupTog();
+  window.dispatchEvent(new CustomEvent('lf-auto-backup-changed',{detail:{on:on}}));
+  commitHistory(on?'הפעלת גיבוי אוטומטי':'כיבוי גיבוי אוטומטי');
+});
+$('backupOpenBtn').addEventListener('click',function(){
+  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');$('settingsBtn').classList.remove('on');
+  if(typeof window.LFOpenBackup==='function')window.LFOpenBackup();
+  commitHistory('פתיחת גיבוי ושחזור מההגדרות');
+});
+syncAutoBackupTog();
 document.querySelectorAll('[data-unit]').forEach(function(btn){
   btn.addEventListener('click',function(){
     var u=btn.getAttribute('data-unit');
@@ -8953,7 +8979,7 @@ function restoreUiState(){
     armedTool=(data.armedTool&&TYPES[data.armedTool]&&!sel)?data.armedTool:null;
     syncArmedButtons();
     $('worldPanel').classList.toggle('open',!!data.worldOpen);
-    $('worldBtn').classList.toggle('on',!!data.worldOpen);
+    $('worldBtn').classList.toggle('on',!!data.worldOpen);$('settingsBtn').classList.toggle('on',!!data.worldOpen);
     if(data.worldOpen)syncWorldPanel();
     sheetOpen();
     /* history returns too, but only if it still matches the layout */

@@ -198,9 +198,8 @@
       "#lf-backup-panel input[type=email],#lf-backup-panel input[type=password],#lf-backup-panel input[type=text]{background:#0b1622;border:1px solid #6c8ba5;border-radius:10px;padding:10px;direction:ltr;text-align:left}";
     document.head.appendChild(style);
 
-    var trigger = button("גיבוי ושחזור", openPanel, "lf-backup-trigger");
-    trigger.style.cssText = "position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:10px;z-index:80;padding:8px 11px;border:1px solid #54718b;border-radius:10px;background:#18344a;color:#fff;font:700 12px system-ui;box-shadow:0 3px 12px #0004";
-    document.body.appendChild(trigger);
+    // אין כפתור גיבוי במסך הראשי (בקשת אורון): הפתיחה מההגדרות בלבד.
+    global.LFOpenBackup = openPanel;
 
     panel = el("section");
     panel.id = "lf-backup-panel";
@@ -213,7 +212,7 @@
     header.appendChild(button("סגירה", closePanel, "lf-backup-close"));
     panel.appendChild(header);
     panel.appendChild(el("div", "שלושה גיבויים מלאים ועצמאיים נשמרים במכשיר. לפני שחזור נוצר גיבוי הגנה.", "lf-warning"));
-    autoStatus = el("div", "גיבוי אוטומטי: פעיל. בודק כל 5 דקות, מגבה בשקט רק אם השתנה משהו ולא באמצע עבודה או שחזור. הגיבוי הידני נשאר.", "lf-warning");
+    autoStatus = el("div", autoBackupEnabled() ? "גיבוי אוטומטי: פעיל. בודק כל 5 דקות, מגבה בשקט רק אם השתנה משהו ולא באמצע עבודה או שחזור. הגיבוי הידני נשאר." : "גיבוי אוטומטי: כבוי (בהגדרות). הגיבוי הידני נשאר.", "lf-warning");
     panel.appendChild(autoStatus);
     var actions = el("div", undefined, "lf-backup-row");
     actions.appendChild(button("צור גיבוי מלא", createBackup));
@@ -507,11 +506,17 @@
 
 
 
+  function autoBackupEnabled() {
+    try { return global.localStorage.getItem("live-factory-auto-backup") !== "off"; }
+    catch (_) { return true; }
+  }
+
   function setAutoStatus(text) {
     if (autoStatus) autoStatus.textContent = text;
   }
 
   async function autoBackupCheck(bypassIdle) {
+    if (!autoBackupEnabled()) return;
     if (autoRunning || busy) return;
     // לא באמצע עבודה: מחכים לדקה בלי מגע/מקלדת (אלא כשעוזבים את האפליקציה).
     if (!bypassIdle && Date.now() - lastInteractionAt < AUTO_IDLE_MS) return;
@@ -562,6 +567,13 @@
   ["pointerdown", "touchstart", "keydown", "wheel"].forEach(function (name) {
     document.addEventListener(name, function () { lastInteractionAt = Date.now(); },
       { passive: true, capture: true });
+  });
+
+  document.addEventListener("lf-auto-backup-changed", function (event) {
+    var on = !event.detail || event.detail.on !== false;
+    setAutoStatus(on
+      ? "גיבוי אוטומטי: פעיל. בודק כל 5 דקות, מגבה בשקט רק אם השתנה משהו ולא באמצע עבודה או שחזור. הגיבוי הידני נשאר."
+      : "גיבוי אוטומטי: כבוי (בהגדרות). הגיבוי הידני נשאר.");
   });
 
   buildPanel();

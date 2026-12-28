@@ -65,8 +65,11 @@ async function measureZipJs(zip, data, level) {
 }
 
 export async function runZipEvaluation(megabytes, onProgress = () => {}) {
-  if (![5, 25, 50, 100].includes(megabytes)) {
-    throw new RangeError("Supported test sizes are 5, 25, 50, and 100 MB.");
+  if (![5, 10, 25, 50].includes(megabytes)) {
+    throw new RangeError("Supported test sizes are 5, 10, 25, and 50 MB.");
+  }
+  if (megabytes >= 50 && !confirm("50MB tests may use several hundred MB of memory. Continue only on a device with sufficient free memory.")) {
+    throw new DOMException("Test cancelled by user.", "AbortError");
   }
   if (!("crypto" in globalThis) || !crypto.subtle) {
     throw new Error("Web Crypto is unavailable; use a secure HTTPS context.");
@@ -96,7 +99,7 @@ export async function runZipEvaluation(megabytes, onProgress = () => {}) {
         verified: f.valid
       });
       if (!f.valid) throw new Error("fflate round-trip verification failed");
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 50));
 
       onProgress("zip.js, " + kind + ", level " + level + "…");
       const z = await measureZipJs(zip, payload, level);
@@ -110,7 +113,7 @@ export async function runZipEvaluation(megabytes, onProgress = () => {}) {
         verified: z.valid
       });
       if (!z.valid) throw new Error("zip.js round-trip verification failed");
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 50));
     }
 
     payload = null;

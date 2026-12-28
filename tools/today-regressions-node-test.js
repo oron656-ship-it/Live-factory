@@ -4,9 +4,9 @@ const html=fs.readFileSync(p+'index.html','utf8'),sw=fs.readFileSync(p+'sw.js','
 const ver=JSON.parse(fs.readFileSync(p+'version.json','utf8'));
 const ui=fs.readFileSync(p+'js/backup-ui.js','utf8');
 // menus not cut (rotated)
-for(const r of [/#app\.rotated #toolbar\{[^}]*overflow:visible/,/#app\.rotated #worldPanel\{max-height:calc\(var\(--rot-h/,/#app\.rotated #libraryScreen\{z-index:70;padding:calc\(var\(--rot-pad\)/])
+for(const r of [/#app\.rotated #toolbar\{[^}]*overflow:visible/,/#app\.rotated #settingsPanel\{[^}]*max-height:calc\(var\(--rot-h/,/#app\.rotated #libraryScreen\{z-index:70;padding:calc\(var\(--rot-pad\)/])
   assert(r.test(html),'rotated fit rule missing '+r);
-for(const id of ['settingsBtn','modeFree','worldPanel','settingsPanel','libraryScreen'])
+for(const id of ['settingsBtn','modeFree','settingsPanel','libraryScreen'])
   assert(html.includes('id="'+id+'"'),'missing '+id);
 // settings as preview: one column, labels, no hall text
 assert(!/#settingsPanel[^}]*grid-template-columns:1fr 1fr/.test(html),'settings two columns');
@@ -37,3 +37,10 @@ assert(html.includes('#settingsPanel *,#eventsPanel *{touch-action:pan-x pan-y}'
 assert(html.includes("'settingsPanel','eventsPanel'"),'panels touch isolation missing');
 assert(html.includes("id:'settingsScroll'"),'settingsScroll locked check missing');
 console.log('today-regressions: PASS');
+
+// v133: world button/panel removed entirely, settings only; events keyboard landscape in-app
+assert(!html.includes('id="worldBtn"')&&!html.includes('id="worldPanel"')&&!html.includes("$('worldBtn')"),'world returned');
+assert(html.includes("id:'noWorld'"),'noWorld locked check missing');
+assert(html.includes('id="eventsKeyboard"')&&html.includes('readonly inputmode="none"'),'events landscape keyboard missing');
+assert(html.includes("id:'eventsKeyboardLandscape'"),'events keyboard locked check missing');
+assert((html.match(/data-kb=/g)||[]).length>=40,'keyboard keys missing');

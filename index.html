@@ -121,23 +121,10 @@
               padding:3px 2px 1px;text-align:center;pointer-events:none}
   #axisWidget .cap{font-size:10px;font-weight:800;color:#33586f;line-height:1.1}
   #axisWidget svg{display:block;margin:0 auto}
-  /* ===== stage 1: world panel (units / snap / floor axes / origin) ===== */
-  #worldPanel{position:fixed;z-index:22;left:calc(86px + env(safe-area-inset-left,0px));
-              top:calc(74px + env(safe-area-inset-top,0px));width:232px;padding:9px 10px;display:none;
-              max-height:calc(100dvh - 96px);max-height:calc(100cqh - 96px);
-              overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
-  #worldPanel.open{display:block}
-  #worldPanel h2{margin:0 0 7px;font-size:13px;color:#0b3a5c;display:flex;align-items:center}
-  #worldPanel h2 button{margin-inline-start:auto;min-width:32px;min-height:32px;border-radius:8px;
-                        background:#e3eef7;color:#0b3a5c;font-size:14px;font-weight:800}
-  #worldPanel .lbl{font-size:11.5px;font-weight:800;color:#33586f;margin:7px 0 4px}
-  #worldPanel .seg button{flex:1;min-height:34px;padding:0 4px;font-size:12.5px}
   .togRow{display:flex;gap:6px}
   .tog{flex:1;min-height:40px;border-radius:10px;background:#e3eef7;color:#33586f;
        font-size:12px;font-weight:800;line-height:1.2;padding:4px 2px}
   .tog.on{background:#0b6fc4;color:#fff}
-  #worldInfo{font-size:11.5px;line-height:1.55;color:#33586f;margin-top:8px;font-weight:600}
-  #worldInfo b{color:#0b3a5c}
   /* layout export / import (move the arrangement between devices) */
   .ioBtn{min-height:46px}
   #ioMsg{font-size:11.5px;line-height:1.5;color:#33586f;margin-top:6px;font-weight:700}
@@ -208,7 +195,6 @@
     #toolbar .seg button{flex:1;padding:0 4px}
     #status{top:calc(122px + env(safe-area-inset-top,0px));max-width:calc(100cqw - 96px)}
     #axisWidget{top:calc(122px + env(safe-area-inset-top,0px))}
-    #worldPanel{top:calc(122px + env(safe-area-inset-top,0px))}
     #navBar{top:calc(214px + env(safe-area-inset-top,0px))}
     body.orbitview #status{top:calc(122px + env(safe-area-inset-top,0px))}
     body.orbitview #zoomTag{top:calc(270px + env(safe-area-inset-top,0px))}
@@ -233,8 +219,6 @@
     .seg button{padding:0 8px;font-size:12.5px}
     #axisWidget{top:calc(56px + env(safe-area-inset-top,0px));
                 left:calc(8px + env(safe-area-inset-left,0px));width:64px;height:76px}
-    #worldPanel{top:calc(56px + env(safe-area-inset-top,0px));
-                left:calc(80px + env(safe-area-inset-left,0px));width:224px;padding:7px 9px}
     #navBar{top:calc(56px + env(safe-area-inset-top,0px));gap:5px;left:calc(50% + 24px)}
     body.orbitview #status{top:calc(106px + env(safe-area-inset-top,0px))}
     body.orbitview #zoomTag{top:calc(106px + env(safe-area-inset-top,0px))}
@@ -267,7 +251,6 @@
     #toolbar .seg button{flex:1;padding:0 4px}
     #status{top:calc(122px + env(safe-area-inset-top,0px));max-width:calc(100cqw - 96px)}
     #axisWidget{top:calc(122px + env(safe-area-inset-top,0px))}
-    #worldPanel{top:calc(122px + env(safe-area-inset-top,0px))}
     #navBar{top:calc(214px + env(safe-area-inset-top,0px));left:50%}
     body.orbitview #status{top:calc(122px + env(safe-area-inset-top,0px))}
     body.orbitview #zoomTag{top:calc(270px + env(safe-area-inset-top,0px))}
@@ -306,10 +289,6 @@
   #app.rotated #axisWidget{background:#ffffff;border:2px solid #5b8db4}
   #app.rotated .sideBtn{background:#ffffff;opacity:1;filter:none;
     backdrop-filter:none;-webkit-backdrop-filter:none;border:2px solid #5b8db4}
-  #app.rotated #worldPanel{
-    left:calc(172px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
-    background:#ffffff;opacity:1;filter:none;
-    backdrop-filter:none;-webkit-backdrop-filter:none}
   #app.rotated #status{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
   #app.rotated #palette,#app.rotated #selMenu{right:max(44px,calc(12px + env(safe-area-inset-bottom,0px)))}
   #app.rotated #toolbar{flex-wrap:nowrap;top:6px;right:8px;left:8px}
@@ -317,7 +296,6 @@
   #app.rotated #toolbar .seg button{flex:initial;padding:0 8px}
   #app.rotated #status{top:56px;max-width:min(46cqw,540px)}
   #app.rotated #axisWidget{top:56px}
-  #app.rotated #worldPanel{top:56px}
   #app.rotated #navBar{top:56px}
   #app.rotated #palette,#app.rotated #selMenu{width:min(620px,calc(100cqw - 150px));left:auto;bottom:8px}
   /* v21: in the rotated portrait layout, local right maps to the physical bottom edge.
@@ -358,12 +336,8 @@
   }
   #app.rotated #axisWidget,#app.rotated #sideBtns{
     left:calc(env(safe-area-inset-top,0px) + 92px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
-  }
-  #app.rotated #axisWidget,#app.rotated #worldPanel,#app.rotated #navBar{
+  }#app.rotated #axisWidget,#app.rotated #navBar{
     top:calc(64px + env(safe-area-inset-right,0px));
-  }
-  #app.rotated #worldPanel{
-    left:calc(env(safe-area-inset-top,0px) + 172px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2));
   }
   #app.rotated #status{top:calc(64px + env(safe-area-inset-right,0px));}
   #app.rotated #palette,#app.rotated #selMenu{bottom:calc(8px + env(safe-area-inset-left,0px));}
@@ -403,8 +377,7 @@
      back by the same 120px, so menu size/design/place are unchanged. */
   #app.rotated{--rot-pad:120px}
   #app.rotated #scene{inset:0;width:100%;height:100%}
-  #app.rotated #toolbar{top:var(--rot-pad)}
-  #app.rotated #status,#app.rotated #axisWidget,#app.rotated #worldPanel,#app.rotated #navBar{
+  #app.rotated #toolbar{top:var(--rot-pad)}#app.rotated #status,#app.rotated #axisWidget,#app.rotated #navBar{
     top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad))}
   #app.rotated #toast{top:calc(108px + env(safe-area-inset-top,0px) + var(--rot-pad))}
   #app.rotated #zoomTag{top:calc(66px + env(safe-area-inset-top,0px) + var(--rot-pad))}
@@ -432,14 +405,9 @@
   #scene{inset:0 0 auto 0;height:calc(100lvh + 200px)}
   #app.rotated #scene{inset:0;height:100%}
 
-  /* v35: axis cube + world/placement buttons moved away from the
-     physical top edge (app-left in rotated mode), together on the
-     same line as the menu's left side, like the v26 photo. Same
-     size and design; world panel follows the axis cube. */
+  
   #app.rotated #axisWidget,#app.rotated #sideBtns{
     left:calc(env(safe-area-inset-top,0px) + 132px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
-  #app.rotated #worldPanel{
-    left:calc(env(safe-area-inset-top,0px) + 212px + max(0px,(var(--rot-w,100dvh) - 100dvh)/2))}
 
   /* v36: v35 move did not show on the iPhone. #sideBtns carries
      inset-inline-end (left in RTL), which can fight the physical
@@ -450,23 +418,13 @@
   #app.rotated #axisWidget,#app.rotated #sideBtns{
     inset-inline-end:auto!important;right:auto!important;
     transform:translateX(56px)}
-  #app.rotated #worldPanel{transform:translateX(56px)}
 
-  /* v37: v36 pushed axis cube + world/placement off the visible
-     screen on the iPhone. Anchor them explicitly inside the
-     visible area: the rotated app is oversized by --rot-pad on
-     every side, so local left = --rot-pad + 72px puts them 72px
-     from the physical top edge, together on the menu's left-side
-     line, with no translate and no excess formula. Same size
-     and design; world panel follows the axis cube. */
+  
   #app.rotated #axisWidget,#app.rotated #sideBtns{
     left:calc(var(--rot-pad) + 72px)!important;
     transform:none!important;
     visibility:visible!important;opacity:1!important;z-index:45}
   #app.rotated #sideBtns{display:flex!important}
-  #app.rotated #worldPanel{
-    left:calc(var(--rot-pad) + 152px)!important;
-    transform:none!important}
 
   /* v39: top toolbar fully closed and opaque, dark readable text;
      placement/world buttons and axis cube opaque and clear too.
@@ -689,33 +647,12 @@
   /* v117: library is inside #app; in rotated mode #app is oversized by
      --rot-pad on every side, so pad the screen back or its header and
      close button sit off-screen with no way out. */
-  #app.rotated #libraryScreen{z-index:70;padding:calc(var(--rot-pad) + 14px)}
-  /* v126: world/settings panel max-height used 100cqh (the oversized
-     rotated app), so its lower rows ran past the physical screen.
-     Cap it to the visible rotated height: --rot-h minus 240px overscan,
-     the 64px top offset and a 12px bottom margin, so every row is
-     reachable by the panel's own scroll. Same size/design/colors. */
-  #app.rotated #worldPanel{max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
-  /* v127: world/settings panel content is taller than the visible
-     rotated screen, so its lower rows were cut off. Two columns in
-     rotated mode: every row visible at once, no scrolling needed.
-     Top toolbar/settings button untouched. */
-  #app.rotated #worldPanel.open{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start;
+  #app.rotated #libraryScreen{z-index:70;padding:calc(var(--rot-pad) + 14px)}/* v126: world/settings panel max-height used 100cqh (the oversized
+     rotated app),so its lower rows ran past the physical screen.
+     Cap it to the visible rotated height: --rot-h minus 240px overscan,the 64px top offset and a 12px bottom margin{max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}/* v127: world/settings panel content is taller than the visible
+     rotated screen,so its lower rows were cut off. Two columns in
+     rotated mode: every row visible at once{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start;
     width:min(470px,calc(var(--rot-w,100dvh) - 404px))}
-  #app.rotated #worldPanel>*{min-width:0}
-  #app.rotated #worldPanel>:nth-child(1){grid-column:1/-1;grid-row:1}
-  #app.rotated #worldPanel>:nth-child(2){grid-column:1;grid-row:2}
-  #app.rotated #worldPanel>:nth-child(3){grid-column:1;grid-row:3}
-  #app.rotated #worldPanel>:nth-child(4){grid-column:1;grid-row:4}
-  #app.rotated #worldPanel>:nth-child(5){grid-column:1;grid-row:5}
-  #app.rotated #worldPanel>:nth-child(6){grid-column:1;grid-row:6}
-  #app.rotated #worldPanel>:nth-child(7){grid-column:1;grid-row:7}
-  #app.rotated #worldPanel>:nth-child(8){grid-column:1;grid-row:8}
-  #app.rotated #worldPanel>:nth-child(9){grid-column:2;grid-row:2}
-  #app.rotated #worldPanel>:nth-child(10){grid-column:2;grid-row:3}
-  #app.rotated #worldPanel>:nth-child(11){grid-column:2;grid-row:4}
-  #app.rotated #worldPanel>:nth-child(12){grid-column:2;grid-row:5}
-  #app.rotated #worldPanel>:nth-child(14){grid-column:2;grid-row:6/9;margin-top:0}
   /* v128: open top toolbar was clipped in rotated mode (settings/free
      cut off): total button width exceeded the visible rotated width and
      overflow:hidden hid the end. Fit one row, full labels, same design:
@@ -729,7 +666,7 @@
   #app.rotated #toolbar .seg button,#app.rotated #toolbar .navBtn{flex:0 0 auto;padding:0 6px;font-size:12.5px;white-space:nowrap}
   /* v129: top settings panel exactly as settings-menu-preview:
      one simple column, no two columns, no hall text.
-     World button/panel unchanged. */
+     v133: world button/panel removed entirely; settings only. */
   #settingsPanel{position:fixed;z-index:23;left:calc(86px + env(safe-area-inset-left,0px));
     top:calc(74px + env(safe-area-inset-top,0px));width:300px;padding:10px 12px;display:none;
     max-height:calc(100dvh - 96px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:thin;
@@ -765,9 +702,20 @@
   #eventsMsg{font-size:12px;margin-top:6px;min-height:16px;color:#0b6fc4;font-weight:700}
   #eventsMsg.err{color:#b3261e}
   #eventsLog{margin-top:6px;display:grid;gap:6px}
+  /* v133: in-app landscape keyboard for events. iOS keyboard follows
+     portrait device orientation and looks reversed in rotated app,
+     so description uses this keyboard inside the app (landscape). */
+  #eventsDesc{cursor:pointer;background:#f4f9fd}
+  #eventsKeyboard{margin-top:8px;display:none;gap:5px}
+  #eventsKeyboard.open{display:grid}
+  #eventsKeyboard .kbRow{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+  #eventsKeyboard button{min-height:40px;border:0;border-radius:9px;background:#e3eef7;color:#0b3a5c;font-size:16px;font-weight:800;padding:0}
+  #eventsKeyboard button:active{background:#0b6fc4;color:#fff}
+  #eventsKeyboard .kbWide{grid-column:span 5}
+  #eventsKeyboard .kbDone{background:#0b6fc4;color:#fff}
   .evRow{background:#eef5fb;border-radius:10px;padding:7px 9px;font-size:12px;color:#12314d;line-height:1.45}
   .evRow b{color:#0b3a5c}
-  #app.rotated #eventsPanel{left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
+  #app.rotated #eventsPanel{width:min(560px,calc(var(--rot-w,100dvh) - 420px));left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
     top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad));
     max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
   #app.rotated #settingsPanel{left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
@@ -794,7 +742,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-132">
+<meta name="live-factory-version" content="2026-12-29-pwa-133">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -934,7 +882,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 132</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 133</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -967,42 +915,6 @@
   <div class="cap">ראשית 0,0</div>
 </div>
 
-<section id="worldPanel" class="panel" aria-label="הגדרות">
-  <h2>הגדרות <button id="worldClose" type="button" aria-label="סגירת הגדרות">✕</button></h2>
-  <div class="lbl">יחידת מידה</div>
-  <div class="seg" role="group" aria-label="יחידת מידה">
-    <button type="button" data-unit="m" class="on">מטר מ׳</button>
-    <button type="button" data-unit="cm">ס״מ</button>
-    <button type="button" data-unit="mm">מ״מ</button>
-  </div>
-  <div class="lbl">הצבה וצירים</div>
-  <div class="togRow">
-    <button class="tog" id="snapTog" type="button" aria-pressed="false">הצמדה לרשת<br>0.5 מ׳ · כבוי</button>
-    <button class="tog" id="axesTog" type="button" aria-pressed="false">צירי רצפה<br>עדינים · כבוי</button>
-  </div>
-  <div class="lbl">גיבוי אוטומטי</div>
-  <div class="togRow">
-    <button class="tog" id="autoBackupTog" type="button" aria-pressed="true">גיבוי אוטומטי<br>פעיל</button>
-    <button class="tog" id="backupOpenBtn" type="button">גיבוי ושחזור<br>פתיחה</button>
-  </div>
-  <div style="font-size:11px;color:#33586f;margin-top:4px">רק אם השתנה משהו ולא באמצע שחזור</div>
-  <div class="lbl">ייבוא וייצוא סידור</div>
-  <div class="togRow">
-    <button class="tog ioBtn" id="exportBtn" type="button">⬇ ייצוא סידור<br>לקובץ</button>
-    <button class="tog ioBtn" id="importBtn" type="button">⬆ ייבוא סידור<br>מקובץ</button>
-  </div>
-  <div id="ioMsg" aria-live="polite"></div>
-  <div id="importConfirm" hidden>
-    <div id="importConfirmText"></div>
-    <div class="row">
-      <button id="importYes" type="button">ייבוא והחלפה</button>
-      <button id="importNo" type="button">ביטול</button>
-    </div>
-  </div>
-  <input id="importFile" type="file" accept=".json,application/json" hidden>
-  <div id="worldInfo"></div>
-</section>
-
 <section id="settingsPanel" class="panel" aria-label="הגדרות">
   <h2>הגדרות <button id="settingsClose" type="button" aria-label="סגירת הגדרות">✕</button></h2>
   <div class="lbl">יחידות מידה</div>
@@ -1033,6 +945,15 @@
     <button class="tog" type="button" id="settingsExportBtn">ייצוא</button>
     <button class="tog" type="button" id="settingsImportBtn">ייבוא</button>
   </div>
+  <div id="ioMsg" aria-live="polite"></div>
+  <div id="importConfirm" hidden>
+    <div id="importConfirmText"></div>
+    <div class="row">
+      <button id="importYes" type="button">ייבוא והחלפה</button>
+      <button id="importNo" type="button">ביטול</button>
+    </div>
+  </div>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
   <div class="note">רק אם השתנה ולא באמצע שחזור</div>
 </section>
 
@@ -1046,7 +967,19 @@
     <button type="button" data-ev-sev="critical">תקלה</button>
   </div>
   <div class="lbl">תיאור קצר</div>
-  <input id="eventsDesc" type="text" maxlength="200" placeholder="תיאור האירוע">
+  <input id="eventsDesc" type="text" maxlength="200" readonly inputmode="none" placeholder="לחץ כאן למקלדת לרוחב">
+  <div id="eventsKeyboard" aria-label="מקלדת לרוחב">
+    <div class="kbRow"><button type="button" data-kb="1">1</button><button type="button" data-kb="2">2</button><button type="button" data-kb="3">3</button><button type="button" data-kb="4">4</button><button type="button" data-kb="5">5</button><button type="button" data-kb="6">6</button><button type="button" data-kb="7">7</button><button type="button" data-kb="8">8</button><button type="button" data-kb="9">9</button><button type="button" data-kb="0">0</button></div>
+    <div class="kbRow"><button type="button" data-kb="ק">ק</button><button type="button" data-kb="ר">ר</button><button type="button" data-kb="א">א</button><button type="button" data-kb="ט">ט</button><button type="button" data-kb="ו">ו</button><button type="button" data-kb="ן">ן</button><button type="button" data-kb="ם">ם</button><button type="button" data-kb="פ">פ</button></div>
+    <div class="kbRow"><button type="button" data-kb="ש">ש</button><button type="button" data-kb="ד">ד</button><button type="button" data-kb="ג">ג</button><button type="button" data-kb="כ">כ</button><button type="button" data-kb="ע">ע</button><button type="button" data-kb="י">י</button><button type="button" data-kb="ח">ח</button><button type="button" data-kb="ל">ל</button><button type="button" data-kb="ך">ך</button><button type="button" data-kb="ף">ף</button></div>
+    <div class="kbRow"><button type="button" data-kb="ז">ז</button><button type="button" data-kb="ס">ס</button><button type="button" data-kb="ב">ב</button><button type="button" data-kb="ה">ה</button><button type="button" data-kb="נ">נ</button><button type="button" data-kb="מ">מ</button><button type="button" data-kb="צ">צ</button><button type="button" data-kb="ת">ת</button><button type="button" data-kb="ץ">ץ</button></div>
+    <div class="kbRow">
+      <button type="button" class="kbWide" data-kb=" ">רווח</button>
+      <button type="button" data-kb="back" aria-label="מחיקת תו">⌫</button>
+      <button type="button" data-kb="clear">נקה</button>
+      <button type="button" class="kbDone" data-kb="done">סיום</button>
+    </div>
+  </div>
   <button class="wide" id="eventsCreateBtn" type="button">צור אירוע בדיקה</button>
   <div id="eventsMsg" role="status"></div>
   <div class="lbl">יומן אירועים</div>
@@ -1067,7 +1000,6 @@
     <button class="sideBtn" id="zoomIn" type="button"><span class="glyph">＋</span>קרוב</button>
     <button class="sideBtn" id="zoomOut" type="button"><span class="glyph">−</span>רחוק</button>
   </div>
-  <button class="sideBtn" id="worldBtn" type="button"><span class="glyph">🌐</span>עולם</button>
   <button class="sideBtn" id="paletteBtn" type="button"><span class="glyph">🧩</span>הצבה</button>
   <button class="sideBtn" id="libraryBtn" type="button"><span class="glyph">📚</span>ספרייה</button>
 </div>
@@ -7799,7 +7731,7 @@ function applyCamera(cam){
 function captureState(label){
   return{label:label||'',layout:snapshotLayout(),mode:mode,
     paletteOpen:$('palette').classList.contains('open'),
-    worldOpen:$('worldPanel').classList.contains('open'),
+    settingsOpen:$('settingsPanel').classList.contains('open'),
     armedTool:armedTool,unit:unit,snapOn:snapOn,floorAxesOn:floorAxesOn,
     views:['walk','top','front','side','free'],
     orbit:{az:orbit.az,pol:orbit.pol,dist:orbit.dist},
@@ -7814,7 +7746,7 @@ function captureState(label){
 function stateKey(st){
   /* camera is deliberately not part of the key: moving the camera
      alone is not an action and must not create a history step */
-  return[st.layout,st.mode,st.paletteOpen?1:0,st.worldOpen?1:0,
+  return[st.layout,st.mode,st.paletteOpen?1:0,st.settingsOpen?1:0,
          st.armedTool||'',st.selectedUid||'',st.unit||'',
          st.snapOn?1:0,st.floorAxesOn?1:0].join('|');
 }
@@ -7862,9 +7794,9 @@ function applyState(st){
     $('palette').classList.toggle('open',st.paletteOpen);if(typeof updateCancelTool==='function')updateCancelTool();
     $('paletteBtn').classList.toggle('on',st.paletteOpen);
     armedTool=st.armedTool;syncArmedButtons();
-    $('worldPanel').classList.toggle('open',!!st.worldOpen);
-    $('worldBtn').classList.toggle('on',!!st.worldOpen);$('settingsBtn').classList.toggle('on',!!st.worldOpen);
-    syncWorldPanel();   /* unit buttons, snap/axes toggles, floor axes */
+    $('settingsPanel').classList.toggle('open',!!st.settingsOpen);
+    $('settingsBtn').classList.toggle('on',!!st.settingsOpen);
+    syncSettingsPanel();
     if(sel&&st.selPosText)$('selPos').textContent=st.selPosText;
     if(sel&&st.selDimsText)$('selDims').textContent=st.selDimsText;
     sheetOpen();defaultStatus();
@@ -8191,9 +8123,10 @@ var LOCKED_SETTINGS=[
      });
    }},
   {id:'settingsScroll',he:'גלילת הגדרות קלה',ok:function(){var p=$('settingsPanel');if(!p)return false;var c=getComputedStyle(p);return c.overflowY==='auto'&&c.touchAction.indexOf('pan')>=0;}},
+  {id:'eventsKeyboardLandscape',he:'מקלדת אירועים לרוחב בתוך האפליקציה',ok:function(){var i=$('eventsDesc');return !!i&&i.readOnly&&!!$('eventsKeyboard');}},
   {id:'eventsInSettings',he:'אירועים ובדיקה בתוך הגדרות',ok:function(){return !!$('settingsEventsBtn')&&!!$('eventsPanel')&&$('settingsPanel').contains($('settingsEventsBtn'));}},
   {id:'settingsPreview',he:'הגדרות כמו ההדמיה, עמודה אחת',ok:function(){var p=$('settingsPanel');return !!p&&!!$('settingsBtn')&&p.textContent.indexOf('יחידות מידה')>=0&&p.textContent.indexOf('גיבוי אוטומטי')>=0;}},
-  {id:'worldVisible',he:'תפריט עולם גלוי',ok:function(){return !!$('worldPanel')&&!!$('worldBtn');}},
+  {id:'noWorld',he:'אין כפתור עולם, רק הגדרות',ok:function(){return !!$('settingsBtn')&&!!$('settingsPanel')&&$('sideBtns').textContent.indexOf('עולם')<0;}},
   {id:'updateManual',he:'עדכון רק בלחיצה',ok:function(){var b=$('updateBtn');return !!b&&b.textContent.indexOf('סיימתי, אפשר לעדכן')>=0;}},
   {id:'backupPresent',he:'גיבוי ידני ואוטומטי',ok:function(){return !!window.LiveFactoryBackupManager;}},
   {id:'noGray',he:'אין אפור במסך',ok:function(){
@@ -8464,46 +8397,16 @@ $('delBtn').addEventListener('click',function(){
 $('deselBtn').addEventListener('click',function(){
   if(!selected)return;var name=TYPES[selected.type].name;
   select(null);commitHistory('סיום בחירת '+name);});
-/* ---------- world panel: units / snap / floor axes / origin ---------- */
-function syncWorldPanel(){
-  document.querySelectorAll('[data-unit]').forEach(function(b){
-    b.classList.toggle('on',b.getAttribute('data-unit')===unit);});
-  var st=$('snapTog'),at=$('axesTog');
-  st.classList.toggle('on',snapOn);st.setAttribute('aria-pressed',snapOn?'true':'false');
-  st.innerHTML='הצמדה לרשת<br>0.5 מ׳ · '+(snapOn?'פעיל':'כבוי');
-  at.classList.toggle('on',floorAxesOn);at.setAttribute('aria-pressed',floorAxesOn?'true':'false');
-  at.innerHTML='צירי רצפה<br>עדינים · '+(floorAxesOn?'פעיל':'כבוי');
-  floorAxesGroup.visible=floorAxesOn;
-  $('worldInfo').innerHTML=
-    '<b>ראשית (0,0)</b> במרכז האולם<br>'+
-    '<b>X</b> '+WORLD.axes.x+'<br><b>Y</b> '+WORLD.axes.y+
-    ' · <b>Z</b> '+WORLD.axes.z+'<br>'+
-    'אולם: '+fmtLen(HALL.w)+' × '+fmtLen(HALL.d)+' · גובה '+fmtLen(HALL.h)+'<br>'+
-    'רשת רצפה כל '+fmtLen(WORLD.grid.step)+' · הצבה '+(snapOn?'מוצמדת':'חופשית');
-}
-function toggleSettings(){
-  var open=$('worldPanel').classList.toggle('open');
-  $('worldBtn').classList.toggle('on',open);
-  $('settingsBtn').classList.toggle('on',open);
-  if(open){syncWorldPanel();syncAutoBackupTog();}
-  commitHistory(open?'פתיחת הגדרות':'סגירת הגדרות');
-}
-$('worldBtn').addEventListener('click',function(){
-  $('settingsPanel').classList.remove('open');$('settingsBtn').classList.remove('on');
-  toggleSettings();
-});
+/* ---------- settings panel: units / snap / floor axes / backup ----------
+   v133: world button and duplicate panel removed; settings only. */
 function syncSettingsPanel(){
-  document.querySelectorAll('[data-set-unit]').forEach(function(b){
-    b.classList.toggle('on',b.getAttribute('data-set-unit')===unit);});
-  document.querySelectorAll('[data-set-snap]').forEach(function(b){
-    b.classList.toggle('on',(b.getAttribute('data-set-snap')==='on')===snapOn);});
-  document.querySelectorAll('[data-set-axes]').forEach(function(b){
-    b.classList.toggle('on',(b.getAttribute('data-set-axes')==='on')===floorAxesOn);});
-  document.querySelectorAll('[data-set-autobackup]').forEach(function(b){
-    b.classList.toggle('on',(b.getAttribute('data-set-autobackup')==='on')===autoBackupOn());});
+  document.querySelectorAll('[data-set-unit]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-set-unit')===unit);});
+  document.querySelectorAll('[data-set-snap]').forEach(function(b){b.classList.toggle('on',(b.getAttribute('data-set-snap')==='on')===snapOn);});
+  document.querySelectorAll('[data-set-axes]').forEach(function(b){b.classList.toggle('on',(b.getAttribute('data-set-axes')==='on')===floorAxesOn);});
+  document.querySelectorAll('[data-set-autobackup]').forEach(function(b){b.classList.toggle('on',(b.getAttribute('data-set-autobackup')==='on')===autoBackupOn());});
+  floorAxesGroup.visible=floorAxesOn;
 }
 $('settingsBtn').addEventListener('click',function(){
-  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');
   var open=$('settingsPanel').classList.toggle('open');
   $('settingsBtn').classList.toggle('on',open);
   if(open)syncSettingsPanel();
@@ -8515,34 +8418,37 @@ $('settingsClose').addEventListener('click',function(){
 });
 document.querySelectorAll('[data-set-unit]').forEach(function(b){
   b.addEventListener('click',function(){
-    document.querySelector('[data-unit="'+b.getAttribute('data-set-unit')+'"]').click();
-    syncSettingsPanel();
+    var u=b.getAttribute('data-set-unit');
+    if(u!==unit){unit=u;updateSelPos();commitHistory('שינוי יחידת מידה ל'+UNITS[unit].label);saveUiState();}
+    syncSettingsPanel();showToast('יחידת מידה: '+UNITS[unit].label);
   });
 });
 document.querySelectorAll('[data-set-snap]').forEach(function(b){
   b.addEventListener('click',function(){
-    if((b.getAttribute('data-set-snap')==='on')!==snapOn)$('snapTog').click();
+    var on=b.getAttribute('data-set-snap')==='on';
+    if(on!==snapOn){snapOn=on;defaultStatus();commitHistory(snapOn?'הפעלת הצמדה לרשת':'כיבוי הצמדה לרשת');saveUiState();showToast(snapOn?'הצמדה לרשת 0.5 מ׳ פעילה':'הצבה חופשית');}
     syncSettingsPanel();
   });
 });
 document.querySelectorAll('[data-set-axes]').forEach(function(b){
   b.addEventListener('click',function(){
-    if((b.getAttribute('data-set-axes')==='on')!==floorAxesOn)$('axesTog').click();
+    var on=b.getAttribute('data-set-axes')==='on';
+    if(on!==floorAxesOn){floorAxesOn=on;commitHistory(floorAxesOn?'הצגת צירי רצפה':'הסתרת צירי רצפה');saveUiState();showToast(floorAxesOn?'צירי רצפה עדינים מוצגים':'צירי הרצפה הוסתרו');}
     syncSettingsPanel();
   });
 });
 document.querySelectorAll('[data-set-autobackup]').forEach(function(b){
   b.addEventListener('click',function(){
-    if((b.getAttribute('data-set-autobackup')==='on')!==autoBackupOn())$('autoBackupTog').click();
+    var on=b.getAttribute('data-set-autobackup')==='on';
+    if(on!==autoBackupOn()){try{localStorage.setItem(AUTO_BACKUP_KEY,on?'on':'off');}catch(e){}window.dispatchEvent(new CustomEvent('lf-auto-backup-changed',{detail:{on:on}}));commitHistory(on?'הפעלת גיבוי אוטומטי':'כיבוי גיבוי אוטומטי');}
     syncSettingsPanel();
   });
 });
 $('settingsBackupBtn').addEventListener('click',function(){
   $('settingsPanel').classList.remove('open');$('settingsBtn').classList.remove('on');
-  $('backupOpenBtn').click();
+  if(typeof window.LFOpenBackup==='function')window.LFOpenBackup();
+  commitHistory('פתיחת גיבוי ושחזור מההגדרות');
 });
-$('settingsExportBtn').addEventListener('click',function(){$('exportBtn').click();});
-$('settingsImportBtn').addEventListener('click',function(){$('importBtn').click();});
 /* v131: events & test tool inside settings */
 var EVENTS_KEY='live-factory-events-v1',evSev='info';
 function loadEvents(){try{var a=JSON.parse(localStorage.getItem(EVENTS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
@@ -8562,6 +8468,18 @@ document.querySelectorAll('[data-ev-sev]').forEach(function(b){
   b.addEventListener('click',function(){
     evSev=b.getAttribute('data-ev-sev');
     document.querySelectorAll('[data-ev-sev]').forEach(function(x){x.classList.toggle('on',x===b);});
+  });
+});
+$('eventsDesc').addEventListener('click',function(){
+  $('eventsKeyboard').classList.toggle('open');
+});
+document.querySelectorAll('#eventsKeyboard button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var k=b.getAttribute('data-kb'),i=$('eventsDesc');
+    if(k==='done'){$('eventsKeyboard').classList.remove('open');return;}
+    if(k==='back')i.value=i.value.slice(0,-1);
+    else if(k==='clear')i.value='';
+    else if(i.value.length<200)i.value+=k;
   });
 });
 $('settingsEventsBtn').addEventListener('click',function(){
@@ -8588,48 +8506,10 @@ $('eventsCreateBtn').addEventListener('click',function(){
     msg.className='err';msg.textContent='השמירה נכשלה, נסה שוב';
   }
 });
-$('worldClose').addEventListener('click',function(){
-  if(!$('worldPanel').classList.contains('open'))return;
-  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');$('settingsBtn').classList.remove('on');
-  commitHistory('סגירת הגדרות');
-});
 var AUTO_BACKUP_KEY='live-factory-auto-backup';
 function autoBackupOn(){try{return localStorage.getItem(AUTO_BACKUP_KEY)!=='off';}catch(e){return true;}}
-function syncAutoBackupTog(){var on=autoBackupOn(),b=$('autoBackupTog');if(!b)return;b.innerHTML='גיבוי אוטומטי<br>'+(on?'פעיל':'כבוי');b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',on);}
-$('autoBackupTog').addEventListener('click',function(){
-  var on=!autoBackupOn();
-  try{localStorage.setItem(AUTO_BACKUP_KEY,on?'on':'off');}catch(e){}
-  syncAutoBackupTog();
-  window.dispatchEvent(new CustomEvent('lf-auto-backup-changed',{detail:{on:on}}));
-  commitHistory(on?'הפעלת גיבוי אוטומטי':'כיבוי גיבוי אוטומטי');
-});
-$('backupOpenBtn').addEventListener('click',function(){
-  $('worldPanel').classList.remove('open');$('worldBtn').classList.remove('on');$('settingsBtn').classList.remove('on');
-  if(typeof window.LFOpenBackup==='function')window.LFOpenBackup();
-  commitHistory('פתיחת גיבוי ושחזור מההגדרות');
-});
+function syncAutoBackupTog(){syncSettingsPanel();}
 syncAutoBackupTog();
-document.querySelectorAll('[data-unit]').forEach(function(btn){
-  btn.addEventListener('click',function(){
-    var u=btn.getAttribute('data-unit');
-    if(u!==unit){
-      unit=u;syncWorldPanel();updateSelPos();
-      commitHistory('שינוי יחידת מידה ל'+UNITS[unit].label);saveUiState();
-    }
-    showToast('יחידת מידה: '+UNITS[unit].label);
-  });
-});
-$('snapTog').addEventListener('click',function(){
-  snapOn=!snapOn;syncWorldPanel();defaultStatus();
-  commitHistory(snapOn?'הפעלת הצמדה לרשת':'כיבוי הצמדה לרשת');saveUiState();
-  showToast(snapOn?'הצמדה לרשת 0.5 מ׳ פעילה — רק בהצבה/הזזה הבאה, שום דבר לא זז לבד'
-                  :'הצבה חופשית — אתה מניח בדיוק איפה שאתה רוצה');
-});
-$('axesTog').addEventListener('click',function(){
-  floorAxesOn=!floorAxesOn;syncWorldPanel();
-  commitHistory(floorAxesOn?'הצגת צירי רצפה':'הסתרת צירי רצפה');saveUiState();
-  showToast(floorAxesOn?'צירי רצפה עדינים מוצגים':'צירי הרצפה הוסתרו');
-});
 /* ---------- layout export / import ----------
    The arrangement lives in this browser's storage, so moving it to
    another browser/device (Muse app -> Safari home screen) goes
@@ -8656,7 +8536,7 @@ function buildExportData(){
   data.checksum=ioChecksum(JSON.stringify(data));
   return data;
 }
-$('exportBtn').addEventListener('click',function(){
+$('settingsExportBtn').addEventListener('click',function(){
   var data=buildExportData();
   var text=JSON.stringify(data,null,2);
   var d=new Date(),pad=function(n){return ('0'+n).slice(-2);};
@@ -8742,7 +8622,7 @@ function sanitizeImport(data){
       camera:(st.camera&&typeof st.camera==='object')?st.camera:null,
       selectedUid:typeof st.selectedUid==='string'?st.selectedUid:null}};
 }
-$('importBtn').addEventListener('click',function(){
+$('settingsImportBtn').addEventListener('click',function(){
   ioSay('');$('importFile').click();
 });
 $('importFile').addEventListener('change',function(){
@@ -8792,7 +8672,7 @@ $('importYes').addEventListener('click',function(){
   if(imp.state.camera)st.camera=imp.state.camera;
   st.selectedUid=imp.items.some(function(i){return i.uid&&i.uid===imp.state.selectedUid;})
     ?imp.state.selectedUid:null;
-  st.paletteOpen=false;st.armedTool=null;st.worldOpen=true;
+  st.paletteOpen=false;st.armedTool=null;st.settingsOpen=true;
   st.selDims=null;st.selPosText='';st.selDimsText='';
   applyState(st);
   saveLayout();updateCount();
@@ -8808,7 +8688,7 @@ $('importYes').addEventListener('click',function(){
 });
 
 /* stop menu touches from reaching canvas handlers */
-['toolbar','palette','selMenu','sideBtns','joy','alignBtn','worldPanel','settingsPanel','eventsPanel','navBar'].forEach(function(id){
+['toolbar','palette','selMenu','sideBtns','joy','alignBtn','settingsPanel','eventsPanel','navBar'].forEach(function(id){
   ['pointerdown','pointerup','touchstart','touchend','click'].forEach(function(t){
     $(id).addEventListener(t,function(e){e.stopPropagation();},{passive:true});
   });
@@ -9123,7 +9003,7 @@ function saveUiState(){
       walkFov:walkFov,zoomDefaultV70:zoomDefaultV70,topTarget:{x:topTarget.x,z:topTarget.z},topHeight:topHeight,
       selectedUid:selected?selected.uid:null,
       paletteOpen:$('palette').classList.contains('open'),armedTool:armedTool,
-      worldOpen:$('worldPanel').classList.contains('open'),
+      settingsOpen:$('settingsPanel').classList.contains('open'),
       freeOrbit:{az:freeOrbit.az,pol:freeOrbit.pol,dist:freeOrbit.dist},
       history:hist,hIndex:hIndex-start};
     var serialized=JSON.stringify(data);
@@ -9192,7 +9072,7 @@ function restoreUiState(){
         pol:num(data.freeOrbit.pol,freeOrbit.pol,0.18,1.52),
         dist:num(data.freeOrbit.dist,freeOrbit.dist,ORBIT_MIN,ORBIT_MAX)};
     }
-    syncWorldPanel();
+    syncSettingsPanel();
     var sel=data.selectedUid
       ?items.filter(function(i){return i.uid===data.selectedUid;})[0]||null:null;
     select(sel);
@@ -9200,16 +9080,17 @@ function restoreUiState(){
     $('paletteBtn').classList.toggle('on',!!data.paletteOpen&&!sel);
     armedTool=(data.armedTool&&TYPES[data.armedTool]&&!sel)?data.armedTool:null;
     syncArmedButtons();
-    $('worldPanel').classList.toggle('open',!!data.worldOpen);
-    $('worldBtn').classList.toggle('on',!!data.worldOpen);$('settingsBtn').classList.toggle('on',!!data.worldOpen);
-    if(data.worldOpen)syncWorldPanel();
+    var settingsWasOpen=!!(data.settingsOpen||data.worldOpen);
+    $('settingsPanel').classList.toggle('open',settingsWasOpen);
+    $('settingsBtn').classList.toggle('on',settingsWasOpen);
+    if(settingsWasOpen)syncSettingsPanel();
     sheetOpen();
     /* history returns too, but only if it still matches the layout */
     var hist=Array.isArray(data.history)?data.history.filter(function(st){
       return st&&typeof st.layout==='string'&&typeof st.label==='string';
     }).map(function(st){return{label:st.label,layout:st.layout,
       mode:validMode(st.mode),paletteOpen:!!st.paletteOpen,
-      worldOpen:!!st.worldOpen,
+      settingsOpen:!!(st.settingsOpen||st.worldOpen),
       armedTool:(st.armedTool&&TYPES[st.armedTool])?st.armedTool:null,
       /* every recorded detail survives the reload; entries saved
          before a field existed fall back to the saved current
@@ -9354,7 +9235,7 @@ window.LiveFactoryStage1=window.LiveFactoryStage0={
     historyLength:history.length,historyIndex:hIndex,
     lastAction:hIndex>0?history[hIndex].label:null,
     paletteOpen:$('palette').classList.contains('open'),
-    worldOpen:$('worldPanel').classList.contains('open'),
+    settingsOpen:$('settingsPanel').classList.contains('open'),
     unit:unit,snapOn:snapOn,floorAxesOn:floorAxesOn,glLost:glLost,
     orbit:{az:orbit.az,pol:orbit.pol,dist:orbit.dist},
     armedTool:armedTool,

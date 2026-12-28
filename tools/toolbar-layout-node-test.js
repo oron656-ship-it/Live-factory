@@ -24,7 +24,7 @@ const sp=html.slice(html.indexOf('id="settingsPanel"'),html.indexOf('id="joy"'))
 assert(!sp.includes('worldInfo')&&!sp.includes('ראשית (0,0)'),'settings panel must have no hall text');
 for(const label of ['יחידות מידה','מטר','סנטימטר','מילימטר','חצי מטר','עדינים','פעיל','ייצוא','ייבוא'])
   assert(sp.includes(label),'settings preview missing: '+label);
-assert(/<section id="worldPanel" class="panel" aria-label="הגדרות">/.test(html),'settings panel missing');
+assert(!html.includes('id="worldBtn"')&&!html.includes('id="worldPanel"'),'world must stay removed');
 for(const label of ['יחידת מידה','הצמדה לרשת','צירי רצפה','גיבוי אוטומטי','ייבוא וייצוא סידור','גיבוי ושחזור'])
   assert(html.includes(label),'settings panel missing: '+label);
 console.log('settings-panel: PASS');

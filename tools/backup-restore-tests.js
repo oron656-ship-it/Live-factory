@@ -40,10 +40,15 @@
       var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }
       assert(rejected, "orphan blob accepted");
     });
-    test("rejects localStorage entries belonging to another app", function () {
-      var data = Object.assign({}, base, { localStorage: [["simulation-lab-layout", "x"]] });
+    test("accepts raw LocalStorage keys outside the Live Factory prefix", function () {
+      var data = Object.assign({}, base, { localStorage: [["other-origin-key", "raw-value"]] });
+      var result = api.validateSnapshot(data);
+      assert(result.localStorageEntries === 1, "unprefixed origin key was not preserved");
+    });
+    test("rejects the transient editor lease key in a snapshot", function () {
+      var data = Object.assign({}, base, { localStorage: [["live-factory:editor-lease:v1", "temporary"]] });
       var rejected = false; try { api.validateSnapshot(data); } catch (_) { rejected = true; }
-      assert(rejected, "foreign localStorage accepted");
+      assert(rejected, "transient editor lease key accepted");
     });
     output.textContent = lines.join("\n") + "\n\nRESULT: " + passed + " passed, " + failed + " failed";
     button.disabled = false;

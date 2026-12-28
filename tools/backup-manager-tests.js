@@ -13,7 +13,7 @@
     [
       "LiveFactoryWriteCoordinator", "LiveFactoryBackupSnapshot",
       "LiveFactoryBackupSerializer", "LiveFactoryBackupIntegrity",
-      "LiveFactoryBackupArchive", "LiveFactoryBackupStore"
+      "LiveFactoryBackupArchive", "LiveFactoryBackupStore", "zipjs"
     ].forEach(function (key) { original[key] = window[key]; });
 
     var records = [];
@@ -60,6 +60,7 @@
         return entries.map(function (entry) { return { path: entry.path, size: entry.blob.size }; });
       }
     };
+    window.zipjs = {};
     window.LiveFactoryBackupStore = {
       addBackup: async function (record) { records.push(record); },
       markBackupValid: async function (id, integrity) {

@@ -13,13 +13,14 @@
     var store = global.LiveFactoryBackupStore;
     var manager = global.LiveFactoryBackupManager;
     var snapshot = global.LiveFactoryBackupSnapshot;
-    if (!c || !store || !manager || !snapshot || !c.canBackupRestore()) {
-      fail("שחזור זמין רק בלשונית העריכה ובדפדפן התומך ב-Web Locks.");
+    var serializer = global.LiveFactoryBackupSerializer;
+    var integrity = global.LiveFactoryBackupIntegrity;
+    if (!c || !store || !manager || !snapshot || !serializer || !integrity || !c.canBackupRestore()) {
+      fail("שחזור זמין רק כאשר כל מודולי הגיבוי נטענו ובדפדפן התומך ב-Web Locks.");
     }
     return {
       coordinator: c, store: store, manager: manager, snapshot: snapshot,
-      serializer: global.LiveFactoryBackupSerializer,
-      integrity: global.LiveFactoryBackupIntegrity
+      serializer: serializer, integrity: integrity
     };
   }
   function newId() {

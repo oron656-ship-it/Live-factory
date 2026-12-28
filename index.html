@@ -5713,6 +5713,45 @@ three/build/three.module.js:
   var tabId = makeTabId();
   var claimStartedAt = 0;
   var disposed = false;
+  var maintenance = false;
+  var maintenanceRelease = null;
+  var maintenanceOverlay = null;
+  var maintenanceApp = null;
+  var maintenancePreviousPointerEvents = "";
+
+  function beginMaintenance() {
+    if (maintenance) return Promise.resolve(maintenanceRelease);
+    if (!canBackupRestore()) return Promise.reject(new Error("פעולת שחזור דורשת לשונית עריכה פעילה ו-Web Locks."));
+    maintenance = true;
+    maintenanceApp = document.getElementById("app");
+    maintenancePreviousPointerEvents = maintenanceApp ? maintenanceApp.style.pointerEvents : "";
+    if (maintenanceApp) maintenanceApp.style.pointerEvents = "none";
+    maintenanceOverlay = document.createElement("div");
+    maintenanceOverlay.id = "lf-maintenance-overlay";
+    maintenanceOverlay.dir = "rtl";
+    maintenanceOverlay.style.cssText = "position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(7,15,24,.92);color:#fff;text-align:center;font:700 17px/1.7 system-ui;pointer-events:auto";
+    maintenanceOverlay.textContent = "השחזור מתבצע. אין לסגור את האפליקציה או לעבור ללשונית אחרת.";
+    document.body.appendChild(maintenanceOverlay);
+    var released = false;
+    maintenanceRelease = function () {
+      if (released) return;
+      released = true;
+      maintenance = false;
+      if (maintenanceApp) maintenanceApp.style.pointerEvents = maintenancePreviousPointerEvents;
+      if (maintenanceOverlay && maintenanceOverlay.parentNode) maintenanceOverlay.parentNode.removeChild(maintenanceOverlay);
+      maintenanceOverlay = null;
+      maintenanceApp = null;
+      maintenanceRelease = null;
+    };
+    return flushWrites().then(function () {
+      assertNoWriteErrors();
+      return maintenanceRelease;
+    }).catch(function (error) {
+      var release = maintenanceRelease;
+      if (release) release();
+      throw error;
+    });
+  }
 
   function makeTabId() {
     try {
@@ -5937,6 +5976,7 @@ three/build/three.module.js:
   }
 
   function withWriteLock(key, task) {
+    if (maintenance) return Promise.reject(new Error("שמירות חדשות חסומות בזמן שחזור נתונים."));
     if (!editor) return Promise.reject(new Error("This tab is read-only; persistent writes are blocked."));
     if (typeof task !== "function") return Promise.reject(new TypeError("Write task must be a function."));
     var run = function () {
@@ -6013,6 +6053,7 @@ three/build/three.module.js:
       errors.set(String(key), error || new Error("Unknown storage error"));
     },
     canBackupRestore: canBackupRestore,
+    beginMaintenance: beginMaintenance,
     isEditor: function () { return editor; },
     supportsWebLocks: function () { return supported; },
     releaseEditor: function () {

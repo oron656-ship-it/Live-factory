@@ -147,9 +147,17 @@
       fail("unsupported or malformed graph payload");
     }
     const entries = new Map();
+    let binaryBytes = 0;
+    const maxBinaryBytes = Number.isSafeInteger(options.maxBinaryBytes)
+      ? options.maxBinaryBytes : 512 * 1024 * 1024;
     (binaryEntries || []).forEach(function (entry) {
-      if (!entry || typeof entry.path !== "string" || !(entry.blob instanceof Blob) ||
-          entries.has(entry.path)) fail("invalid or duplicate binary entry");
+      if (!entry || typeof entry.path !== "string" ||
+          !/^blobs\\/[0-9]{8}\\.bin$/.test(entry.path) ||
+          !(entry.blob instanceof Blob) || entries.has(entry.path)) {
+        fail("invalid or duplicate binary entry");
+      }
+      binaryBytes += entry.blob.size;
+      if (binaryBytes > maxBinaryBytes) fail("binary payload limit exceeded");
       entries.set(entry.path, entry.blob);
     });
 
@@ -157,9 +165,13 @@
     const nodes = payload.nodes;
     const binaryCache = new Map();
 
-    async function readBinary(path) {
+    function getBlob(path) {
       if (!entries.has(path)) fail("missing binary payload: " + path);
-      if (!binaryCache.has(path)) binaryCache.set(path, await entries.get(path).arrayBuffer());
+      return entries.get(path);
+    }
+
+    async function readBinary(path) {
+      if (!binaryCache.has(path)) binaryCache.set(path, await getBlob(path).arrayBuffer());
       return binaryCache.get(path);
     }
 
@@ -167,23 +179,24 @@
       const node = nodes[i];
       if (!node || node.id !== i || typeof node.t !== "string") fail("invalid node table");
       switch (node.t) {
-        case "array": objects[i] = new Array(node.length); break;
+        case "array":
+          if (!Number.isSafeInteger(node.length) || node.length < 0 || node.length > 10000000) fail("invalid array length");
+          objects[i] = new Array(node.length);
+          break;
         case "object": objects[i] = node.nullPrototype ? Object.create(null) : {}; break;
         case "date": objects[i] = new Date(node.v); break;
         case "regexp": objects[i] = new RegExp(node.source, node.flags); objects[i].lastIndex = node.lastIndex || 0; break;
         case "map": objects[i] = new Map(); break;
         case "set": objects[i] = new Set(); break;
         case "blob": {
-          const data = await readBinary(node.path);
-          objects[i] = new Blob([data], { type: node.mime || "" });
+          objects[i] = getBlob(node.path).slice(0, getBlob(node.path).size, node.mime || "");
           break;
         }
         case "file": {
-          const data = await readBinary(node.path);
-          const blob = new Blob([data], { type: node.mime || "" });
+          const blob = getBlob(node.path);
           objects[i] = typeof File !== "undefined"
             ? new File([blob], node.name || "file", { type: node.mime || "", lastModified: node.lastModified || 0 })
-            : blob;
+            : blob.slice(0, blob.size, node.mime || "");
           break;
         }
         case "arraybuffer": objects[i] = await readBinary(node.path); break;

@@ -5848,6 +5848,20 @@ three/build/three.module.js:
   }
 
   function heartbeatFallback() {
+    if (recoveryLocked) {
+      try {
+        var recoveryLease = readLease();
+        if (recoveryLease && recoveryLease.owner === tabId && leaseIsLive(recoveryLease)) {
+          writeLease(Date.now() + LEASE_TTL);
+          announce({ type: "heartbeat", owner: tabId, expiresAt: Date.now() + LEASE_TTL });
+        } else {
+          stopFallbackHeartbeat();
+        }
+      } catch (_) {
+        stopFallbackHeartbeat();
+      }
+      return;
+    }
     if (!verifyFallbackOwnership()) return;
     try {
       writeLease(Date.now() + LEASE_TTL);
@@ -6058,7 +6072,8 @@ three/build/three.module.js:
   function enterRecoveryMode(reason) {
     recoveryLocked = true;
     editor = false;
-    stopFallbackHeartbeat();
+    if (supported) stopFallbackHeartbeat();
+    else if (fallbackTimer === null) startFallbackHeartbeat();
     var message = reason || "נדרש שחזור נתונים. העבודה נחסמה כדי למנוע דריסת מידע.";
     var maintenanceOverlay = document.getElementById("lf-maintenance-overlay");
     if (maintenanceOverlay) maintenanceOverlay.textContent = message;

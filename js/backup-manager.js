@@ -75,11 +75,13 @@
 
     var integrityCore = { algorithm: modules.integrity.algorithm, entries: integrityEntries };
     var integrityHash = await modules.integrity.hashBlob(jsonBlob(integrityCore));
+    var versionMeta = global.document && global.document.querySelector
+      ? global.document.querySelector('meta[name="live-factory-version"]') : null;
     var manifest = {
       format: FORMAT,
       formatVersion: FORMAT_VERSION,
       createdAt: new Date().toISOString(),
-      appVersion: global.LIVE_FACTORY_VERSION || "unknown",
+      appVersion: global.LIVE_FACTORY_VERSION || (versionMeta && versionMeta.content) || "unknown",
       payload: "factory.json",
       libraryStores: snapshot.storeNames,
       localStorageKeys: snapshot.localStorage.map(function (entry) { return entry[0]; }),

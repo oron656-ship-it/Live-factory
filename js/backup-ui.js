@@ -190,11 +190,17 @@
     if (!selectedFile) return;
     setBusy(true, "בודק את קובץ הגיבוי לפני שחזור…");
     try {
-      selectedFileValidation = await modules().manager.validateArchive(selectedFile);
+      var m = modules();
+      selectedFileValidation = await m.manager.validateArchive(selectedFile);
       var v = selectedFileValidation;
-      setMessage("הקובץ תקין. גרסה " + v.manifest.appVersion +
+      var counts = m.restore.validateSnapshot(v.snapshot);
+      var countSummary = Object.keys(counts).map(function (key) {
+        return key + ": " + counts[key];
+      }).join(" · ");
+      setMessage("הקובץ תקין והקשרים ההנדסיים אומתו. גרסה " + v.manifest.appVersion +
         ", נוצר " + new Date(v.manifest.createdAt).toLocaleString("he-IL") +
-        ", " + v.entryCount + " פריטים בארכיון. עדיין לא בוצע שחזור.", false);
+        ", " + v.entryCount + " פריטים בארכיון. " + countSummary +
+        ". עדיין לא בוצע שחזור.", false);
     } catch (error) {
       setMessage("הקובץ נדחה: " + (error.message || error), true);
     } finally { setBusy(false); }
@@ -206,6 +212,8 @@
       return;
     }
     var summary = selectedFileValidation.manifest;
+    try { modules().restore.validateSnapshot(selectedFileValidation.snapshot); }
+    catch (error) { setMessage("הקובץ אינו מתאים לשחזור: " + (error.message || error), true); return; }
     if (!global.confirm("הקובץ אומת. השחזור יחליף את נתוני המפעל והספרייה. לפני כן ייווצר גיבוי הגנה. להמשיך?")) return;
     setBusy(true, "מכין גיבוי הגנה ומתחיל שחזור…");
     try {
@@ -225,8 +233,10 @@
       var record = await m.store.getBackup(id);
       if (!record || record.status !== "valid") throw new Error("הגיבוי המקומי אינו תקין.");
       var verified = await m.manager.validateArchive(record.archive);
+      var counts = m.restore.validateSnapshot(verified.snapshot);
       var when = new Date(verified.manifest.createdAt).toLocaleString("he-IL");
       if (!global.confirm("הגיבוי אומת ונוצר בתאריך " + when +
+          ". רשומות: " + Object.keys(counts).map(function (key) { return key + " " + counts[key]; }).join(" · ") +
           ". השחזור יחליף את נתוני המפעל. לפני כן ייווצר גיבוי הגנה. להמשיך?")) return;
       setMessage("מכין גיבוי הגנה ומתחיל שחזור…", false);
       await m.restore.restoreFromBackup(id);

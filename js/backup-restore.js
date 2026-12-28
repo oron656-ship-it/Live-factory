@@ -470,7 +470,7 @@
   }
 
   global.LiveFactoryBackupRestore = Object.freeze({
-    stagingDatabase: STAGING_DB,
+    stagingDatabase: "live-factory-restore-staging-v1",
     validateSnapshot: validateSnapshot,
     restoreFromBackup: restoreFromBackup,
     restoreFromFile: restoreFromFile,

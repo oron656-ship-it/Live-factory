@@ -266,6 +266,23 @@
     };
   }
 
+  async function fingerprintSnapshot(snapshot) {
+    var modules = dependencies();
+    var encoded = modules.serializer.encode({
+      localStorage: snapshot.localStorage,
+      storeNames: snapshot.storeNames,
+      stores: snapshot.stores
+    }, { maxNodes: 200000, maxBinaryBytes: 512 * 1024 * 1024 });
+    var parts = [{ path: "factory.json", size: jsonBlob(encoded.payload).size,
+      digest: await modules.integrity.hashBlob(jsonBlob(encoded.payload)) }];
+    for (var i = 0; i < encoded.binaries.length; i++) {
+      parts.push({ path: encoded.binaries[i].path, size: encoded.binaries[i].blob.size,
+        digest: await modules.integrity.hashBlob(encoded.binaries[i].blob) });
+    }
+    var hash = await modules.integrity.hashBlob(jsonBlob(parts));
+    return hash.root;
+  }
+
   async function createBackup(options) {
     options = options || {};
     if (busy) fail("פעולת גיבוי אחרת כבר מתבצעת.");
@@ -293,7 +310,8 @@
         recordCounts: created.manifest.recordCounts,
         integrity: created.archiveDigest,
         archive: created.blob,
-        source: "local"
+        fingerprint: await fingerprintSnapshot(snapshot),
+        source: options.source === "auto" ? "auto" : "local"
       };
       await modules.store.addBackup(record);
       buildingStored = true;
@@ -406,6 +424,7 @@
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
     createBackup: createBackup,
+    fingerprintSnapshot: fingerprintSnapshot,
     validateArchive: validateArchive,
     validateStoredBackup: validateStoredBackup,
     exportBackup: exportBackup

@@ -7,6 +7,13 @@
   var selectedFile = null;
   var selectedFileValidation = null;
   var busy = false;
+  var autoStatus = null;
+  var autoRunning = false;
+  var lastAutoCheckAt = 0;
+  var AUTO_CHECK_MS = 5 * 60 * 1000;
+  var AUTO_MIN_GAP_MS = 10 * 60 * 1000;
+  var AUTO_IDLE_MS = 60 * 1000;
+  var lastInteractionAt = Date.now() - AUTO_IDLE_MS;
 
   function el(tag, text, className) {
     var node = document.createElement(tag);
@@ -199,6 +206,8 @@
     header.appendChild(button("סגירה", closePanel, "lf-backup-close"));
     panel.appendChild(header);
     panel.appendChild(el("div", "שלושה גיבויים מלאים ועצמאיים נשמרים במכשיר. לפני שחזור נוצר גיבוי הגנה.", "lf-warning"));
+    autoStatus = el("div", "גיבוי אוטומטי: פעיל. בודק כל 5 דקות, מגבה בשקט רק אם השתנה משהו ולא באמצע עבודה או שחזור. הגיבוי הידני נשאר.", "lf-warning");
+    panel.appendChild(autoStatus);
     var actions = el("div", undefined, "lf-backup-row");
     actions.appendChild(button("צור גיבוי מלא", createBackup));
     actions.appendChild(button("בדיקת מערכת", runDiagnostics));
@@ -245,7 +254,8 @@
     }
     records.forEach(function (record) {
       var card = el("div", undefined, "lf-backup-card");
-      var type = record.type === "protection" ? "גיבוי הגנה" : "גיבוי מלא";
+      var type = record.type === "protection" ? "גיבוי הגנה"
+        : record.source === "auto" ? "גיבוי אוטומטי" : "גיבוי מלא";
       card.appendChild(el("b", type + " · " + (record.status === "valid" ? "תקין" : "לא מאומת")));
       card.appendChild(el("div", new Date(record.createdAt).toLocaleString("he-IL") +
         " · " + formatBytes(record.size) + " · " + record.appVersion, "lf-backup-meta"));
@@ -380,5 +390,66 @@
 
 
 
+  function setAutoStatus(text) {
+    if (autoStatus) autoStatus.textContent = text;
+  }
+
+  async function autoBackupCheck(bypassIdle) {
+    if (autoRunning || busy) return;
+    // לא באמצע עבודה: מחכים לדקה בלי מגע/מקלדת (אלא כשעוזבים את האפליקציה).
+    if (!bypassIdle && Date.now() - lastInteractionAt < AUTO_IDLE_MS) return;
+    // לא באמצע שחזור/תחזוקה ולא כשהפאנל פתוח לעבודה ידנית.
+    if (document.getElementById("lf-maintenance-overlay")) return;
+    try {
+      if (global.localStorage.getItem("live-factory:maintenance:v1")) return;
+    } catch (_) {}
+    if (panel && panel.classList.contains("open")) return;
+    autoRunning = true;
+    lastAutoCheckAt = Date.now();
+    try {
+      var m = modules();
+      var records = (await m.store.listBackups()).filter(function (item) {
+        return item.type === "regular" && item.status === "valid";
+      }).sort(function (a, b) {
+        return String(b.createdAt).localeCompare(String(a.createdAt));
+      });
+      var newest = records[0] || null;
+      if (newest && Date.now() - Date.parse(newest.createdAt) < AUTO_MIN_GAP_MS) return;
+      var snapshot = await m.snapshot.capture();
+      var fingerprint = await m.manager.fingerprintSnapshot(snapshot);
+      if (newest && newest.fingerprint && newest.fingerprint === fingerprint) {
+        setAutoStatus("גיבוי אוטומטי: פעיל. אין שינוי מאז הגיבוי האחרון.");
+        return;
+      }
+      await m.manager.createBackup({ type: "regular", source: "auto" });
+      setAutoStatus("גיבוי אוטומטי: נשמר ואומת ב־" +
+        new Date().toLocaleTimeString("he-IL") + ". נשמרים 3 גיבויים.");
+      if (panel && panel.classList.contains("open")) {
+        refresh().catch(function () {});
+      }
+    } catch (error) {
+      // שקט: לא מפריעים לעבודה. ננסה שוב בבדיקה הבאה.
+      setAutoStatus("גיבוי אוטומטי: פעיל. הבדיקה האחרונה לא הושלמה, תתבצע בדיקה נוספת.");
+    } finally {
+      autoRunning = false;
+    }
+  }
+
+  ["pointerdown", "touchstart", "keydown", "wheel"].forEach(function (name) {
+    document.addEventListener(name, function () { lastInteractionAt = Date.now(); },
+      { passive: true, capture: true });
+  });
+
   buildPanel();
+  global.setTimeout(function () { autoBackupCheck(false); }, 20000);
+  global.setInterval(function () {
+    if (!document.hidden) autoBackupCheck(false);
+  }, AUTO_CHECK_MS);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      autoBackupCheck(true);
+    } else if (Date.now() - lastAutoCheckAt >= AUTO_CHECK_MS) {
+      autoBackupCheck(false);
+    }
+  });
 })(window);

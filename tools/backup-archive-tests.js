@@ -20,7 +20,8 @@
     try {
       const api = window.LiveFactoryBackupArchive;
       assert(api, "archive adapter did not load");
-      const zip = await import("https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.29.0/+esm");
+      const zip = window.zipjs;
+      assert(zip && typeof zip.ZipWriter === "function", "vendored ZIP.js did not load");
 
       await test("create and reopen mixed text/binary archive", async function () {
         const entries = [

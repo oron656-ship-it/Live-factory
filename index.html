@@ -29,9 +29,6 @@
   .seg{display:flex;background:#e3eef7;border-radius:10px;padding:3px;gap:3px}
   .seg button{min-height:38px;padding:0 10px;border-radius:8px;background:transparent;font-size:14px;font-weight:800;color:#173f5c}
   .seg button.on{background:#0b6fc4;color:#fff;box-shadow:0 2px 8px rgba(11,111,196,.4)}
-  #saveState{margin-inline-start:auto;font-size:12px;font-weight:800;color:#145c2e;white-space:nowrap}
-  #saveState:empty{display:none}
-  #saveState.dirty{color:#b26a00}
   .iconBtn{min-width:40px;min-height:40px;border-radius:10px;background:#e3eef7;color:#0b3a5c;font-size:17px;font-weight:800}
   /* back / undo / redo: live in the fixed toolbar, never over the scene */
   .navBtns{display:flex;gap:4px}
@@ -194,7 +191,6 @@
     #toolbar .brand{font-size:13px}
     #toolbar .brand small{display:none}
     .seg button{padding:0 9px;font-size:13px;min-height:36px}
-    #saveState{font-size:11px;overflow:hidden;text-overflow:ellipsis;min-width:0}
     .iconBtn{min-width:36px;min-height:36px}
     #status{top:calc(62px + env(safe-area-inset-top,0px));font-size:12.5px}
   }
@@ -490,8 +486,6 @@
   #toolbar .navBtn{background:#dbe9f5!important;color:#0d2f47!important;opacity:1!important}
   #toolbar .navBtn:disabled{background:#dbe9f5!important;color:#33586f!important;opacity:1!important}
   #toolbar #backBtn{background:#dff2e4!important;color:#145c2e!important;opacity:1!important}
-  #toolbar #saveState{color:#145c2e!important;opacity:1!important}
-  #toolbar #saveState.dirty{color:#8a5a00!important}
   #app.rotated #toolbar{
     top:calc(var(--rot-pad) + 6px);
     left:calc(var(--rot-pad) + env(safe-area-inset-top,0px) + 8px);
@@ -510,7 +504,6 @@
   #toolbar .seg,#toolbar .seg button,#toolbar .navBtn{background:#c9dfef!important;color:#06283f!important}
   #toolbar .navBtn:disabled{background:#c9dfef!important;color:#274b63!important}
   #toolbar #backBtn{background:#cdeed6!important;color:#0d4d24!important}
-  #toolbar #saveState{color:#0d4d24!important}
   .sideBtn,#axisWidget{border:2.5px solid #3f7cab!important;color:#031c2e!important;
     box-shadow:0 3px 14px rgba(3,28,46,.38)!important}
   #axisWidget .cap{color:#06283f!important}
@@ -540,7 +533,7 @@
   #toolbar.collapsed{left:auto!important}
   #app.rotated #toolbar.collapsed{left:auto!important}
   #toolbar.collapsed .seg,#toolbar.collapsed .navBtns,
-  #toolbar.collapsed #saveState,#toolbar.collapsed .brand small{display:none!important}
+  #toolbar.collapsed .brand small{display:none!important}
 
   /* v119: open toolbar end (save state) was clipped off-screen in
      rotated mode; let groups shrink so everything fits, same design. */
@@ -548,7 +541,6 @@
   #app.rotated #toolbar .seg,#app.rotated #toolbar .navBtns{flex:0 1 auto;min-width:0}
   #app.rotated #toolbar .seg button,#app.rotated #toolbar .navBtn{padding:0 5px;white-space:nowrap}
   #app.rotated #toolbar .brand small{font-size:10px}
-  #app.rotated #toolbar #saveState{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
   /* v122: settings button added in v121 made the open toolbar wider
      than the rotated screen: settings clipped, view buttons hidden
@@ -563,7 +555,6 @@
   #app.rotated #toolbar .seg button{padding:0 5px;font-size:12px;min-height:36px}
   #app.rotated #toolbar .navBtns{flex:0 0 auto;gap:3px}
   #app.rotated #toolbar .navBtn{padding:0 5px;font-size:12px;min-height:36px}
-  #app.rotated #toolbar #saveState{flex:0 1 56px;max-width:56px;font-size:10.5px}
 
   /* v46: small camera-align button above the joystick (approved).
      Aligns the camera straight wherever the user walked/turned.
@@ -734,7 +725,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-28-pwa-124">
+<meta name="live-factory-version" content="2026-12-28-pwa-125">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -874,7 +865,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 123</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 125</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -888,7 +879,6 @@
     <button id="redoBtn" class="navBtn" type="button" disabled title="שחזור פעולה שבוטלה" aria-label="שחזור פעולה שבוטלה">↷ שחזר</button>
     <button id="settingsBtn" class="navBtn" type="button" aria-label="פתיחת הגדרות">⚙ הגדרות</button>
   </div>
-  <span id="saveState" aria-live="polite">נטען</span>
 </header>
 
 <div id="status" class="panel" aria-live="polite"></div>
@@ -5866,14 +5856,7 @@ three/build/three.module.js:
     overlay = null;
   }
 
-  function showNoLocksWarning() {
-    var status = document.getElementById("saveState");
-    if (status) {
-      status.textContent = "⚠ מצב תאימות: נעילה חלופית בין לשוניות — גיבוי ושחזור מושבתים";
-      status.classList.add("dirty");
-      status.title = "Web Locks אינו נתמך. נעשה שימוש בזיהוי בעלות חלופי שאינו אטומי; שמירה רגילה ממשיכה, אך גיבוי ושחזור חסומים.";
-    }
-  }
+  function showNoLocksWarning() {}
 
   function stopFallbackHeartbeat() {
     if (fallbackTimer !== null) {
@@ -7533,7 +7516,7 @@ function refreshGuides(){
 
 /* ---------- MODULE 4: UI + HISTORY ---------- */
 var $=function(id){return document.getElementById(id);};
-var statusEl=$('status'),saveEl=$('saveState');
+var statusEl=$('status');
 var mode='walk',armedTool=null,selected=null;
 var history=[],hIndex=-1,restoring=false;
  /* One history stack for every recent action this session: place, move,
@@ -7625,15 +7608,11 @@ function saveLayout(){
     serialized=JSON.stringify(data);
   }catch(e){
     window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+SAVE_KEY,e);
-    saveEl.textContent='⚠ לא נשמר';saveEl.classList.add('dirty');
     return Promise.reject(e);
   }
   return window.LiveFactoryWriteCoordinator.writeLocalStorage(SAVE_KEY,serialized).then(function(){
-    var d=new Date(),hh=('0'+d.getHours()).slice(-2),mm=('0'+d.getMinutes()).slice(-2);
-    saveEl.textContent='נשמר '+hh+':'+mm;saveEl.classList.remove('dirty');
     return true;
   }).catch(function(){
-    saveEl.textContent='⚠ לא נשמר';saveEl.classList.add('dirty');
     return false;
   });
 }
@@ -8924,14 +8903,10 @@ function saveUiState(){
         throw new Error('מצב הממשק נשמר ללא היסטוריה עקב מגבלת אחסון; הגיבוי חסום עד לשמירה מלאה.');
       }
     }).then(function(){return true;}).catch(function(){
-      var save=document.getElementById('saveState');
-      if(save){save.textContent='⚠ מצב הממשק לא נשמר';save.classList.add('dirty');}
       return false;
     });
   }catch(e){
     window.LiveFactoryWriteCoordinator.reportWriteFailure('localStorage:'+STATE_KEY,e);
-    var save=document.getElementById('saveState');
-    if(save){save.textContent='⚠ מצב הממשק לא נשמר';save.classList.add('dirty');}
     return Promise.resolve(false);
   }
 }
@@ -9042,10 +9017,8 @@ var restored=loadLayout();updateCount();
 history=[captureState('מצב התחלתי')];hIndex=0;updateNavBtns();
 restoreUiState();
 if(restored>0){
-  saveEl.textContent='נטען ('+restored+')';
   setStatus('נטען הסידור השמור שלך: <b>'+restored+' פריטים</b> באולם');
 }else{
-  saveEl.textContent='';
   defaultStatus();
 }
 if(reduced)setStatus(statusEl.innerHTML+' · <b>תנועה מופחתת פעילה</b>');

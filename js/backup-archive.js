@@ -177,7 +177,8 @@
             await item.entry.getData(limiter.writable, readOptions);
             blob = await blobPromise;
           } catch (error) {
-            try { await blobPromise; } catch (_) {}
+            try { await limiter.writable.abort(error); } catch (_) {}
+            blobPromise.catch(function () {});
             throw error;
           }
           if (blob.size !== observedBytes) fail("streamed extraction size mismatch: " + item.path);

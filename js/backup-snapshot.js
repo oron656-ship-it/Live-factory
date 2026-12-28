@@ -67,7 +67,6 @@
       request.onblocked = function () { finishOpen(new Error("מסד ספריית הציוד חסום על ידי חלון אחר.")); };
       request.onsuccess = function () { finishOpen(null, request.result); };
       function openReadTransaction(db) {
-        var db = request.result;
         db.onversionchange = function () { db.close(); };
         var names = Array.from(db.objectStoreNames);
         if (!names.length) {
@@ -93,15 +92,29 @@
         }
         try { transaction = db.transaction(LIBRARY_STORES, "readonly"); }
         catch (error) { finish(error); return; }
-        transaction.oncomplete = function () { finish(null); };
+        var totalRecords = 0;
+        transaction.oncomplete = function () { finish(null, { stores: result, totalRecords: totalRecords }); };
         transaction.onerror = function () { finish(transaction.error || new Error("קריאת נתוני הספרייה נכשלה.")); };
         transaction.onabort = function () { finish(transaction.error || new Error("קריאת נתוני הספרייה בוטלה.")); };
 
         LIBRARY_STORES.forEach(function (name) {
+          result[name] = [];
           var request;
-          try { request = transaction.objectStore(name).getAll(); }
+          try { request = transaction.objectStore(name).openCursor(); }
           catch (error) { try { transaction.abort(); } catch (_) {} finish(error); return; }
-          request.onsuccess = function () { result[name] = request.result || []; };
+          request.onsuccess = function () {
+            var cursor = request.result;
+            if (!cursor) return;
+            totalRecords++;
+            if (totalRecords > MAX_RECORDS) {
+              var error = new Error("מספר הרשומות חורג ממגבלת 200,000.");
+              try { transaction.abort(); } catch (_) {}
+              finish(error);
+              return;
+            }
+            result[name].push(cursor.value);
+            cursor.continue();
+          };
           request.onerror = function () {
             var error = request.error || new Error("קריאת store נכשלה: " + name);
             try { transaction.abort(); } catch (_) {}
@@ -114,13 +127,14 @@
 
   async function captureOnce() {
     var localBefore = readLocalStorageRaw();
-    var stores = await readLibraryStores();
+    var library = await readLibraryStores();
     var localAfter = readLocalStorageRaw();
     if (!sameLocalStorage(localBefore, localAfter)) return null;
     return {
       capturedAt: new Date().toISOString(),
       localStorage: localAfter,
-      stores: stores,
+      stores: library.stores,
+      totalRecords: library.totalRecords,
       storeNames: LIBRARY_STORES.slice()
     };
   }
@@ -134,7 +148,7 @@
     } else if (value instanceof ArrayBuffer) {
       state.bytes += value.byteLength;
     } else if (ArrayBuffer.isView(value)) {
-      state.bytes += value.byteLength;
+      measureBinary(value.buffer, state, depth + 1);
       return;
     } else if (value instanceof Map) {
       value.forEach(function (v, k) {
@@ -160,10 +174,7 @@
       var snapshot = await captureOnce();
       if (!snapshot) snapshot = await captureOnce();
       if (!snapshot) fail("נתוני LocalStorage השתנו במהלך הצילום גם לאחר ניסיון חוזר אחד.");
-      var state = { seen: new Set(), bytes: 0, records: 0 };
-      Object.keys(snapshot.stores).forEach(function (name) {
-        state.records += snapshot.stores[name].length;
-      });
+      var state = { seen: new Set(), bytes: 0, records: snapshot.totalRecords || 0 };
       if (state.records > MAX_RECORDS) fail("מספר הרשומות חורג ממגבלת 200,000.");
       measureBinary(snapshot, state, 0);
       snapshot.recordCounts = Object.keys(snapshot.stores).reduce(function (counts, name) {

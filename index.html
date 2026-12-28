@@ -708,6 +708,8 @@
   #eventsDesc{cursor:pointer;background:#f4f9fd}
   #eventsKeyboard{margin-top:8px;display:none;gap:5px;direction:ltr}
   #eventsKeyboard.open{display:grid}
+  #eventsPanel:has(#eventsKeyboard.open){overflow:hidden}
+  #eventsCreateBtn{position:sticky;top:0;z-index:2}
   #eventsKeyboard .kbRow{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
   #eventsKeyboard button{min-height:40px;border:0;border-radius:9px;background:#e3eef7;color:#0b3a5c;font-size:16px;font-weight:800;padding:0}
   #eventsKeyboard button:active{background:#0b6fc4;color:#fff}
@@ -742,7 +744,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-134">
+<meta name="live-factory-version" content="2026-12-29-pwa-135">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -882,7 +884,7 @@
 
 <header id="toolbar" class="panel collapsed">
   <button id="toolbarToggle" type="button" aria-expanded="false" aria-label="פתיחת התפריט העליון">☰ תפריט</button>
-  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 134</small></div>
+  <div class="brand">מפעל חי<small>שלב 1 · יסודות העולם · 16×12 מ׳ · גרסה 135</small></div>
   <div class="seg" role="group" aria-label="מצב תצוגה">
     <button id="modeWalk" class="on" type="button" data-view="walk">🚶 הליכה</button>
     <button id="modeTop" type="button" data-view="top">🗺️ מבט־על</button>
@@ -968,6 +970,7 @@
   </div>
   <div class="lbl">תיאור קצר</div>
   <input id="eventsDesc" type="text" maxlength="200" readonly inputmode="none" placeholder="לחץ כאן למקלדת לרוחב">
+  <button class="wide" id="eventsCreateBtn" type="button">צור אירוע בדיקה</button>
   <div id="eventsKeyboard" aria-label="מקלדת לרוחב">
     <div class="kbRow"><button type="button" data-kb="1">1</button><button type="button" data-kb="2">2</button><button type="button" data-kb="3">3</button><button type="button" data-kb="4">4</button><button type="button" data-kb="5">5</button><button type="button" data-kb="6">6</button><button type="button" data-kb="7">7</button><button type="button" data-kb="8">8</button><button type="button" data-kb="9">9</button><button type="button" data-kb="0">0</button></div>
     <div class="kbRow"><button type="button" data-kb="ק">ק</button><button type="button" data-kb="ר">ר</button><button type="button" data-kb="א">א</button><button type="button" data-kb="ט">ט</button><button type="button" data-kb="ו">ו</button><button type="button" data-kb="ן">ן</button><button type="button" data-kb="ם">ם</button><button type="button" data-kb="פ">פ</button></div>
@@ -980,7 +983,6 @@
       <button type="button" class="kbDone" data-kb="done">סיום</button>
     </div>
   </div>
-  <button class="wide" id="eventsCreateBtn" type="button">צור אירוע בדיקה</button>
   <div id="eventsMsg" role="status"></div>
   <div class="lbl">יומן אירועים</div>
   <div id="eventsLog"></div>

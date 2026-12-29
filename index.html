@@ -727,8 +727,18 @@
   #eventsKeyboard button:active{background:#0b6fc4;color:#fff}
   #eventsKeyboard .kbWide{grid-column:span 5}
   #eventsKeyboard .kbDone{background:#0b6fc4;color:#fff}
-  .evRow{background:#eef5fb;border-radius:10px;padding:7px 9px;font-size:12px;color:#12314d;line-height:1.45}
+  .evRow{background:#eef5fb;border:1px solid #d3e3f0;border-radius:10px;padding:8px 9px;font-size:12px;color:#12314d;line-height:1.45}
   .evRow b{color:#0b3a5c}
+  #eventsIntro{font-size:11px;line-height:1.5;color:#33586f;background:#f2f7fb;border-radius:8px;padding:7px;margin-top:6px}
+  .evHead{font-weight:900;color:#0b3a5c;margin-bottom:5px}
+  .evChannels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px;direction:rtl}
+  .evChannel{min-width:0;background:#fff;border:1px solid #c8dbea;border-radius:8px;padding:7px;font-size:11px;line-height:1.45}
+  .evChannel strong{display:block;font-size:11px;color:#0b3a5c;margin-bottom:3px}
+  .evChannel .evState{font-weight:800;color:#355f7d}
+  .evChannel .evResult{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .evChannel button{width:100%;min-height:30px;margin-top:6px;border:0;border-radius:7px;background:#0b6fc4;color:#fff;font-size:11px;font-weight:800}
+  .evHistory{margin-top:5px;font-size:10px;color:#47657c}
+  .evEmpty{padding:9px;background:#eef5fb;border-radius:8px;color:#47657c;font-size:12px}
   #app.rotated #eventsPanel{width:min(560px,calc(var(--rot-w,100dvh) - 420px));left:calc(var(--rot-pad) + 152px)!important;transform:none!important;
     top:calc(64px + env(safe-area-inset-right,0px) + var(--rot-pad));
     max-height:calc(var(--rot-h,100dvw) - 240px - 76px - env(safe-area-inset-right,0px))}
@@ -756,7 +766,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="המפעל החי">
 <meta name="theme-color" content="#0b1622">
-<meta name="live-factory-version" content="2026-12-29-pwa-138">
+<meta name="live-factory-version" content="2026-12-29-pwa-139">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
 /* Ask for landscape where the platform allows it. iOS Safari ignores
@@ -996,7 +1006,8 @@
     </div>
   </div>
   <div id="eventsMsg" role="status"></div>
-  <div class="lbl">יומן אירועים</div>
+  <div class="note" id="eventsIntro">כל אירוע בדיקה נפתח לשני ערוצים נפרדים. ערוץ AI ממתין לחיבור שירות AI; אין הצגת תשובה שלא התקבלה בפועל. המהנדס הווירטואלי מבצע בדיקה ראשונית מקומית מבוססת כללים בלבד.</div>
+  <div class="lbl">יומן אירועים ותיקי בדיקה</div>
   <div id="eventsLog"></div>
 </section>
 
@@ -8470,20 +8481,105 @@ $('settingsBackupBtn').addEventListener('click',function(){
   if(typeof window.LFOpenBackup==='function')window.LFOpenBackup();
   commitHistory('פתיחת גיבוי ושחזור מההגדרות');
 });
-/* v131: events & test tool inside settings */
+/* v139: event cases with independent AI and local engineering channels. */
 var EVENTS_KEY='live-factory-events-v1',evSev='info';
-function loadEvents(){try{var a=JSON.parse(localStorage.getItem(EVENTS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
+function loadEvents(){
+  try{var a=JSON.parse(localStorage.getItem(EVENTS_KEY)||'[]');return Array.isArray(a)?a:[];}
+  catch(e){return[];}
+}
+function eventSeverityLabel(value){
+  return value==='critical'?'תקלה':(value==='warning'?'אזהרה':'מידע');
+}
+function localEngineeringAssessment(description){
+  var d=String(description||'').toLowerCase(),findings=[];
+  var rules=[
+    {keys:['לחץ','pressure','bar','psi'],title:'חשד לאירוע לחץ',text:'יש לבדוק לחץ יניקה/סניקה, מצב שסתומים, חסימה וכיול חיישן לחץ.'},
+    {keys:['טמפרטורה','חום','חם','temperature','temp','overheat'],title:'חשד לאירוע טמפרטורה',text:'יש לבדוק חיישן טמפרטורה, עומס תרמי, קירור ונקודת העבודה.'},
+    {keys:['משאבה','pump','מנוע','motor'],title:'חשד לאירוע משאבה או מנוע',text:'יש לבדוק פקודת הפעלה, זרם מנוע, רעידות, אטימה ונתוני יניקה/סניקה.'},
+    {keys:['זרימה','ספיקה','flow','סתימה','חסימה'],title:'חשד לאירוע זרימה',text:'יש לבדוק ספיקת כניסה/יציאה, מסננים, שסתומים והפרשי לחץ.'},
+    {keys:['נזילה','דליפה','leak'],title:'חשד לדליפה',text:'יש לבודד את האזור לפי נוהל האתר ולבדוק חיבורים, אטמים ונקודות ניקוז.'},
+    {keys:['חשמל','electric','voltage','מתח','זרם','short'],title:'חשד לאירוע חשמלי',text:'יש לבדוק התראות הגנה, מתח, זרם, הארקה וחיבורים — רק על ידי גורם מוסמך.'}
+  ];
+  rules.forEach(function(rule){
+    if(rule.keys.some(function(k){return d.indexOf(k)>=0;}))
+      findings.push(rule.title+': '+rule.text);
+  });
+  if(!findings.length)findings.push('אין מספיק מידע כדי לסווג את האירוע. נדרשים לפחות: ציוד מעורב, תסמין, ערך מדוד, יחידות מדידה וזמן התרחשות.');
+  return {
+    kind:'local-rule-check',scope:'בדיקה ראשונית מבוססת כללים — לא אבחון הנדסי מלא',
+    summary:findings.length>1?'זוהו כמה תחומי בדיקה אפשריים.':'נוצרה הצעת בדיקה ראשונית.',
+    findings:findings,
+    disclaimer:'הבדיקה אינה מחליפה מהנדס/טכנאי מוסמך, נתוני חיישנים, חישוב הנדסי או נוהל בטיחות. אין לבצע פעולה מסוכנת על סמך פלט זה בלבד.'
+  };
+}
 function renderEvents(){
   var log=$('eventsLog');log.textContent='';
   var evs=loadEvents().slice().reverse();
-  if(!evs.length){var d=document.createElement('div');d.className='evRow';d.textContent='אין אירועים עדיין';log.appendChild(d);return;}
+  if(!evs.length){
+    var empty=document.createElement('div');empty.className='evEmpty';
+    empty.textContent='אין אירועים עדיין';log.appendChild(empty);return;
+  }
   evs.forEach(function(ev){
-    var row=document.createElement('div');row.className='evRow';
-    var sevHe=ev.severity==='critical'?'תקלה':(ev.severity==='warning'?'אזהרה':'מידע');
+    var row=document.createElement('article');row.className='evRow';
+    var head=document.createElement('div');head.className='evHead';
     var t=new Date(ev.at);
-    row.textContent=(isNaN(t)?'':t.toLocaleString('he-IL'))+' · '+sevHe+' · אירוע בדיקה'+(ev.description?' · '+ev.description:'');
-    log.appendChild(row);
+    head.textContent=(isNaN(t)?'':t.toLocaleString('he-IL'))+' · '+eventSeverityLabel(ev.severity)+' · '+(ev.test?'אירוע בדיקה':'אירוע');
+    row.appendChild(head);
+    var desc=document.createElement('div');desc.textContent=ev.description||'ללא תיאור';row.appendChild(desc);
+    var channels=document.createElement('div');channels.className='evChannels';
+    var ai=document.createElement('section');ai.className='evChannel';
+    var aiTitle=document.createElement('strong');aiTitle.textContent='ערוץ AI';ai.appendChild(aiTitle);
+    var aiState=document.createElement('div');aiState.className='evState';aiState.textContent='ממתין לחיבור שירות AI';ai.appendChild(aiState);
+    var aiText=document.createElement('div');aiText.className='evResult';aiText.textContent='לא בוצע ניתוח AI. האירוע נשמר להמשך לאחר חיבור ספק AI מאושר.';ai.appendChild(aiText);
+    var engineer=document.createElement('section');engineer.className='evChannel';
+    var engTitle=document.createElement('strong');engTitle.textContent='מהנדס וירטואלי';engineer.appendChild(engTitle);
+    var review=ev.engineeringReview||null;
+    var engState=document.createElement('div');engState.className='evState';
+    engState.textContent=review?'בדיקה מקומית הושלמה · גרסה '+review.version:'טרם בוצעה בדיקה';engineer.appendChild(engState);
+    if(review){
+      var result=document.createElement('div');result.className='evResult';
+      result.textContent=(review.result&&review.result.summary?review.result.summary+'\n':'')+
+        ((review.result&&Array.isArray(review.result.findings))?review.result.findings.join('\n'):'')+
+        '\n'+(review.result&&review.result.disclaimer?review.result.disclaimer:'');
+      engineer.appendChild(result);
+      var history=document.createElement('div');history.className='evHistory';
+      history.textContent='נשמרו '+(Array.isArray(ev.engineeringHistory)?ev.engineeringHistory.length:1)+' גרסאות בדיקה קודמות/נוכחיות.';
+      engineer.appendChild(history);
+    }
+    var run=document.createElement('button');run.type='button';
+    run.textContent=review?'בדיקה חוזרת · גרסה חדשה':'הפעל בדיקה ראשונית';
+    run.addEventListener('click',function(){runLocalEngineeringReview(ev.id,run);});
+    engineer.appendChild(run);
+    channels.appendChild(ai);channels.appendChild(engineer);row.appendChild(channels);log.appendChild(row);
   });
+}
+function runLocalEngineeringReview(eventId,button){
+  if(button)button.disabled=true;
+  var coordinator=window.LiveFactoryWriteCoordinator;
+  if(!coordinator||typeof coordinator.withWriteLock!=='function'){
+    if(button)button.disabled=false;
+    $('eventsMsg').className='err';$('eventsMsg').textContent='מנגנון נעילת הכתיבה אינו זמין. לא נשמר שינוי.';
+    return;
+  }
+  coordinator.withWriteLock('localStorage:'+EVENTS_KEY,function(){
+    var evs=loadEvents(),ev=evs.find(function(item){return item.id===eventId;});
+    if(!ev)throw new Error('האירוע לא נמצא.');
+    var history=Array.isArray(ev.engineeringHistory)?ev.engineeringHistory.slice():[];
+    var version=history.length+1;
+    var entry={version:version,at:new Date().toISOString(),result:localEngineeringAssessment(ev.description)};
+    history.push(entry);
+    ev.engineeringHistory=history;
+    ev.engineeringReview=entry;
+    localStorage.setItem(EVENTS_KEY,JSON.stringify(evs));
+    var verify=loadEvents().find(function(item){return item.id===eventId;});
+    if(!verify||!verify.engineeringReview||verify.engineeringReview.version!==version)
+      throw new Error('אימות השמירה נכשל.');
+  }).then(function(){
+    $('eventsMsg').className='';$('eventsMsg').textContent='הבדיקה המקומית נשמרה כגרסה חדשה.';
+    renderEvents();commitHistory('בדיקת מהנדס וירטואלי לאירוע');
+  }).catch(function(error){
+    $('eventsMsg').className='err';$('eventsMsg').textContent='הבדיקה לא נשמרה: '+(error&&error.message||'שגיאה');
+  }).finally(function(){if(button)button.disabled=false;});
 }
 document.querySelectorAll('[data-ev-sev]').forEach(function(b){
   b.addEventListener('click',function(){
@@ -8515,18 +8611,32 @@ $('eventsClose').addEventListener('click',function(){
 });
 $('eventsCreateBtn').addEventListener('click',function(){
   var msg=$('eventsMsg');msg.className='';msg.textContent='';
-  try{
-    var evs=loadEvents();
-    evs.push({id:'ev-'+Date.now().toString(36),type:'test.event',test:true,severity:evSev,
-      description:($('eventsDesc').value||'').trim().slice(0,200),at:new Date().toISOString()});
-    localStorage.setItem(EVENTS_KEY,JSON.stringify(evs));
-    if(loadEvents().length!==evs.length)throw new Error('verify');
-    $('eventsDesc').value='';renderEvents();
-    msg.textContent='אירוע הבדיקה נשמר ✓';
-    commitHistory('יצירת אירוע בדיקה');
-  }catch(e){
-    msg.className='err';msg.textContent='השמירה נכשלה, נסה שוב';
+  var coordinator=window.LiveFactoryWriteCoordinator;
+  if(!coordinator||typeof coordinator.withWriteLock!=='function'){
+    msg.className='err';msg.textContent='מנגנון נעילת הכתיבה אינו זמין. לא נשמר אירוע.';
+    return;
   }
+  var description=($('eventsDesc').value||'').trim().slice(0,200);
+  $('eventsCreateBtn').disabled=true;
+  coordinator.withWriteLock('localStorage:'+EVENTS_KEY,function(){
+    var evs=loadEvents();
+    evs.push({
+      id:'ev-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),
+      type:'test.event',test:true,severity:evSev,description:description,
+      at:new Date().toISOString(),
+      aiReview:{status:'waiting-for-provider',updatedAt:new Date().toISOString()},
+      engineeringReview:null,engineeringHistory:[]
+    });
+    localStorage.setItem(EVENTS_KEY,JSON.stringify(evs));
+    var verified=loadEvents();
+    if(verified.length!==evs.length)throw new Error('אימות שמירת האירוע נכשל.');
+  }).then(function(){
+    $('eventsDesc').value='';renderEvents();
+    msg.textContent='אירוע הבדיקה נשמר. שני ערוצי ההתייעצות נפתחו בנפרד.';
+    commitHistory('יצירת אירוע בדיקה');
+  }).catch(function(error){
+    msg.className='err';msg.textContent='השמירה נכשלה: '+(error&&error.message||'נסה שוב');
+  }).finally(function(){$('eventsCreateBtn').disabled=false;});
 });
 var AUTO_BACKUP_KEY='live-factory-auto-backup';
 function autoBackupOn(){try{return localStorage.getItem(AUTO_BACKUP_KEY)!=='off';}catch(e){return true;}}
